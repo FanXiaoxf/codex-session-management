@@ -50,7 +50,7 @@ partial class PulseWindow {
         switch(state){
             case "待审批": case "核实审批":return "shield";
             case "待回复":return "question";
-            case "运行中": case "权限检查":return "running";
+            case "运行中": case "重连中": case "权限检查":return "running";
             case "本轮结束":return "done";
             case "已中断":return "stop";
             case "失败":return "error";
@@ -338,7 +338,7 @@ partial class PulseWindow {
             VerticalAlignment=VerticalAlignment.Top,Background=B(Line)});
         Put(line,Badge(r,dark),14,15,37,37);
         string title=RowName(r), subtitle=ProjectName(r)+"   ·   "+Age(r.updated);
-        string status=r.status=="本轮结束"?"已完成":r.status=="运行中"?"运行中":r.status;
+        string status=r.status=="本轮结束"?"已完成":r.status;
         double right=status.Length>=4?108:96;
         Put(line,Text(title,14.5,Ink,true),64,10,W-32-64-right,24);
         Put(line,Text(subtitle,12.5,Sub),64,35,W-32-64-right,22);

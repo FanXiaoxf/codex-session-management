@@ -88,7 +88,7 @@ partial class PulseWindow {
         Option(group,"beaker","验证审批","隔离实验",()=>{DismissSheets();Send(new{op="lab"});})
             .ToolTip="隔离实验只使用本机模拟模型。「核实审批」仍需到 Codex 核实。";
         Option(group,"quit","退出 Pulse",null,QuitPulse);
-        AddHint(items,"Pulse  0.6.1    ·    "+packet.notice);
+        AddHint(items,"Pulse  "+typeof(PulseWindow).Assembly.GetName().Version.ToString(3)+"    ·    "+packet.notice);
     }
     void ChoicePage(string title,string[] names,string[] hints,int current,Action<int> choose,string note){
         var items=OptionPage(title,Settings);

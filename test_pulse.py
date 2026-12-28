@@ -7,6 +7,7 @@ from unittest.mock import patch
 from pulse import Monitor, Signals, classify, require_known, readonly, ReviewCounter
 from pulse_rpc import sample
 from pulse_display import group as _group
+from pulse_projects import project_key
 
 TID = "11111111-2222-3333-4444-555555555555"
 OTHER = "aaaa1111-2222-3333-4444-555555555555"
@@ -20,7 +21,7 @@ def status(flags, kind="active"):
 class Cases(unittest.TestCase):
     def test_groups(self):
         self.assertEqual([_group(dict(status=x)) for x in
-            ("待审批","待回复","失败","运行中","本轮结束","已中断","待核实")], [1,1,1,2,3,3,0])
+            ("待审批","待回复","失败","运行中","重连中","本轮结束","已中断","待核实")], [1,1,1,2,2,3,3,0])
 
     def test_flags(self):
         s = Signals()
@@ -135,6 +136,137 @@ class Cases(unittest.TestCase):
             finally:
                 for c in dbs:
                     c.close()
+
+
+class Reconnect(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        (self.root / "sqlite").mkdir()
+        self.monitor = Monitor(self.root)
+        clock = patch("pulse.time.time", return_value=2000)
+        self.now = clock.start()
+        self.addCleanup(clock.stop)
+
+        def setup(name, sql):
+            db = sqlite3.connect(self.root / name, isolation_level=None)
+            self.addCleanup(db.close)
+            db.executescript(sql)
+            return db
+
+        setup("sqlite/codex.db", f"""
+            CREATE TABLE local_thread_catalog(thread_id, display_title, cwd, host_id, source_kind, originator);
+            INSERT INTO local_thread_catalog VALUES('{TID}', 'A', '/a', 'local', 'vscode', NULL);
+            CREATE TABLE active_chat_turns(thread_id, observed_at_ms);
+        """)
+        self.state = setup("state_5.sqlite", f"""
+            CREATE TABLE threads(id, name, cwd, updated_at, originator, source, rollout_path, archived);
+            INSERT INTO threads VALUES('{TID}', 'A', '/a', 1000, NULL, 'vscode', NULL, 0);
+        """)
+        self.history = setup("thread_history_1.sqlite", f"""
+            CREATE TABLE thread_turns(thread_id, turn_id, rollout_ordinal, status, started_at, completed_at);
+            INSERT INTO thread_turns VALUES('{TID}', 'current', 2, 'inProgress', 1000, NULL);
+            CREATE TABLE thread_items(thread_id, turn_id, rollout_ordinal, item_type, item_id,
+                item_json, created_at_ms, started_at_ms, completed_at_ms);
+        """)
+        self.logs = setup("logs_2.sqlite", """
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE logs(id INTEGER PRIMARY KEY, thread_id, ts, ts_nanos, target, feedback_log_body);
+            CREATE INDEX idx_logs_thread_id_ts ON logs(thread_id, ts, ts_nanos, id);
+        """)
+
+    def event(self, stamp=1980, tid=TID, body="retrying response stream", nanos=0,
+              target="codex_core::responses_retry"):
+        self.logs.execute("INSERT INTO logs VALUES(NULL,?,?,?,?,?)",
+                          (tid, stamp, nanos, target, "private-log " + body))
+
+    def check(self, name):
+        row, = self.monitor.snapshot({project_key("/a")})
+        self.assertEqual(row["status"], name)
+        self.assertNotIn("private-log", repr(row))
+        return row
+
+    def test_stale_current_turn_retries_then_expires(self):
+        self.assertIn("90 秒", self.check("待核实")["evidence"])
+        self.event()
+        row = self.check("重连中")
+        self.assertFalse(row["pending"])
+        self.assertEqual(row["updated"], 1980)
+        self.now.return_value = 2071
+        self.check("待核实")
+        self.event(2070)
+        self.check("重连中")
+
+    def test_retry_scope_and_failure(self):
+        self.event(tid=OTHER)
+        self.event(target="codex_core::session::startup_prewarm")
+        self.event(body="retrying unrelated operation")
+        self.event(stamp=2001)
+        self.check("待核实")
+        self.event(stamp=1990, nanos=200000000, body="request failed")
+        self.event(stamp=1990, nanos=100000000)
+        self.check("待核实")
+        self.event(stamp=1991)
+        self.check("重连中")
+        self.history.execute("UPDATE thread_turns SET started_at=1992")
+        self.check("运行中")
+        self.event(stamp=1995)
+        self.check("重连中")
+        self.history.execute("UPDATE thread_turns SET status='failed', completed_at=1999")
+        self.check("失败")
+
+    def test_no_log_lookup_outside_selected_desktop_turns(self):
+        self.event()
+        self.event(tid=OTHER)
+        self.monitor.workers = True
+        self.state.execute("INSERT INTO threads VALUES(?, 'B', '/b', 1000, NULL, 'subagent', NULL, 0)",
+                           (OTHER,))
+        self.history.execute("INSERT INTO thread_turns VALUES(?, 'b', 1, 'inProgress', 1000, NULL)",
+                             (OTHER,))
+        with patch("pulse.readonly", wraps=readonly) as opened:
+            worker, = self.monitor.snapshot({project_key("/b")})
+            self.assertEqual(worker["status"], "待核实")
+            self.assertNotIn("logs_2.sqlite", [call.args[0].name for call in opened.call_args_list])
+        self.check("重连中")
+
+    def test_retry_ends_on_actual_progress_not_metadata_update(self):
+        self.event()
+        self.state.execute("UPDATE threads SET updated_at=1995")
+        self.history.execute("""INSERT INTO thread_items(thread_id,turn_id,completed_at_ms)
+                                VALUES(?, 'old', 1999000)""", (TID,))
+        self.check("重连中")
+        self.history.execute("UPDATE thread_items SET turn_id='current'")
+        self.check("运行中")
+
+    def test_live_and_pending_priorities(self):
+        signals = self.monitor.signals
+        signals.feed(status([], "systemError"))
+        self.check("待核实")
+        self.event()
+        self.check("重连中")
+        signals.feed(status([]))
+        self.check("重连中")
+        signals.feed(status(["waitingOnApproval"]))
+        self.check("待审批")
+        signals.feed(status(["waitingOnUserInput"]))
+        self.check("待回复")
+        signals.clear()
+        self.history.execute("""INSERT INTO thread_items VALUES(?, 'current', 1, 'agentMessage', 'a',
+            '{"delivery":"async","questions":[{"title":"test"}]}', 1900000, NULL, NULL)""", (TID,))
+        self.check("待回复")
+
+    def test_older_or_missing_log_schema(self):
+        self.logs.executescript("""
+            DROP TABLE logs;
+            CREATE TABLE logs(id INTEGER PRIMARY KEY, thread_id, ts, target, feedback_log_body);
+            INSERT INTO logs VALUES(1, '%s', 1980, 'codex_core::responses_retry', 'retrying response stream');
+        """ % TID)
+        self.check("重连中")
+        self.logs.execute("DROP TABLE logs")
+        self.check("待核实")
+        self.logs.execute("CREATE TABLE logs(id INTEGER PRIMARY KEY, ts)")
+        self.check("待核实")
 
 
 if __name__=="__main__":

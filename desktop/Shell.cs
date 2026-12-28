@@ -159,23 +159,27 @@ partial class PulseWindow : Window
     }
     void Drag(FrameworkElement area,bool childButtons) {
         Point? start=null;
+        Point grab=new Point();
         MouseButtonEventHandler begin=(s,e)=>{
             if(e.Handled || e.ButtonState!=MouseButtonState.Pressed)return;
-            start=e.GetPosition(shell);
+            start=PointerPixels();
+            grab=e.GetPosition(shell);
             if(!childButtons){area.CaptureMouse();e.Handled=true;}
         };
         // The capsule buttons own a normal click. Cancel their capture only on drag.
         if(childButtons)area.PreviewMouseLeftButtonDown+=begin;
         else area.MouseLeftButtonDown+=begin;
         area.PreviewMouseMove+=(s,e)=>{
-            if(!start.HasValue || e.LeftButton!=MouseButtonState.Pressed ||
-               (e.GetPosition(shell)-start.Value).Length<4)return;
-            dragGrab=start.Value;
+            if(!start.HasValue || e.LeftButton!=MouseButtonState.Pressed)return;
+            // A moving capsule under a stationary pointer is still a click.
+            var pointer=PointerPixels();
+            var matrix=PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
+            if(matrix.Transform(pointer-start.Value).Length<4)return;
             start=null;
             if(!CaptureMouse())return;
-            dragging=true;
             e.Handled=true;
-            MoveDrag(PointerPixels());
+            BeginDrag(grab);
+            MoveDrag(pointer);
         };
         area.PreviewMouseLeftButtonUp+=(s,e)=>{
             start=null;

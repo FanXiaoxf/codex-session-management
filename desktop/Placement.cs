@@ -12,21 +12,26 @@ partial class PulseWindow {
     const double Inset=12, Magnet=32;
     double anchorX=1, anchorY=0;
     bool dragging, avoid=true, snapped=true, restoreCompact;
-    Point dragGrab;
+    Point dragGrab, dragStart;
+    Point? lastDragPointer;
+    Point? parkedOrigin;
     readonly TranslateTransform offset=new TranslateTransform();
     readonly DispatcherTimer guard=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};
     int clearTicks;
     bool displaced;
     static double Bound(double n,double low,double high){return Math.Max(low,Math.Min(n,high));}
-    static double Dock(double start,double size,double low,double high,bool magnet){
-        if(magnet && start-low<=Magnet)return low+Inset;
-        if(magnet && high-start-size<=Magnet)return high-size-Inset;
+    static double Dock(double start,double size,double low,double high,bool magnet,double travel){
+        if(magnet && travel<=0 && start-low<=Magnet)return low+Inset;
+        if(magnet && travel>=0 && high-start-size<=Magnet)return high-size-Inset;
         return Bound(start,low+Inset,high-size-Inset);
     }
     // Save the small capsule's home, independent of the size of the alert or panel.
-    void Anchor(Rect area,Rect released,bool magnet){
-        double x=Dock(released.X,released.Width,area.Left,area.Right,magnet);
-        double y=Dock(released.Y,released.Height,area.Top,area.Bottom,magnet);
+    void Anchor(Rect area,Rect released,bool magnet,Vector travel){
+        // Let a short pull away from an edge detach. Ignore sideways jitter
+        // so dragging along the edge still keeps the capsule aligned.
+        bool horizontal=Math.Abs(travel.X)>Math.Abs(travel.Y);
+        double x=Dock(released.X,released.Width,area.Left,area.Right,magnet,horizontal?travel.X:0);
+        double y=Dock(released.Y,released.Height,area.Top,area.Bottom,magnet,horizontal?0:travel.Y);
         if(x+released.Width/2>=area.Left+area.Width/2)x+=released.Width-HomeWidth;
         if(y+released.Height/2>=area.Top+area.Height/2)y+=released.Height-HomeHeight;
         anchorX=Bound((x-area.Left-Inset)/Math.Max(1,area.Width-HomeWidth-Inset*2),0,1);
@@ -76,7 +81,22 @@ partial class PulseWindow {
         SetWindowPos(new WindowInteropHelper(this).Handle,IntPtr.Zero,
             (int)Math.Round(pixels.X),(int)Math.Round(pixels.Y),0,0,flags);
     }
+    void BeginDrag(Point grab){
+        dragging=true;
+        dragGrab=grab;
+        dragStart=shell.PointToScreen(grab);
+        lastDragPointer=null;
+        // Hold the displayed frame if a fold, snap or caret dodge is still in
+        // progress. FinishDrag lays out the final state at the release point.
+        Animate(offset,TranslateTransform.XProperty,offset.X,0);
+        Animate(offset,TranslateTransform.YProperty,offset.Y,0);
+        Animate(shell,WidthProperty,shell.Width,0);
+        Animate(shell,HeightProperty,shell.Height,0);
+    }
     void MoveDrag(Point pointer){
+        // Moving the HWND can itself generate another mouse move.
+        if(lastDragPointer==pointer)return;
+        lastDragPointer=pointer;
         // DragMove constrains the top of the full transparent window. A bottom-docked
         // capsule must be able to move hundreds of pixels above that limit.
         var target=PresentationSource.FromVisual(this).CompositionTarget;
@@ -88,23 +108,27 @@ partial class PulseWindow {
     }
     void EndDrag(){
         if(!dragging)return;
-        var pointer=PointerPixels();
+        FinishDrag(PointerPixels(),snapped && (Keyboard.Modifiers&ModifierKeys.Alt)==0);
+    }
+    void FinishDrag(Point pointer,bool magnet){
         dragging=false;
         if(IsMouseCaptured)ReleaseMouseCapture();
         if(!IsLoaded)return;
-        FinishDrag(pointer,snapped && (Keyboard.Modifiers&ModifierKeys.Alt)==0);
-    }
-    void FinishDrag(Point pointer,bool magnet){
+        MoveDrag(pointer);
         // The pointer can already be on the next screen while most of the
         // transparent backing window is still on the previous one.
         FitScreen(MonitorAt(pointer),pointer,magnet);
+        // FitScreen already handled any DPI change during the drag.
+        ++displayChanges;
         SaveAnchor();
     }
     Rect CaretArea(){
         // Only the foreground native insertion point. No keystrokes, text or title access.
         if(!avoid || (mode!="" && mode!="--check-dock") || IsActive)return Rect.Empty;
         var gui=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
-        if(!GetGUIThreadInfo(0,ref gui) || gui.caret==IntPtr.Zero)return Rect.Empty;
+        // The dock test owns its caret. Don't depend on which app has focus during the test.
+        uint thread=mode=="--check-dock"?GetCurrentThreadId():0;
+        if(!GetGUIThreadInfo(thread,ref gui) || gui.caret==IntPtr.Zero)return Rect.Empty;
         var p=new Pixels{x=gui.bounds.left,y=gui.bounds.top};
         int height=gui.bounds.bottom-gui.bounds.top;
         if(height<=0 || height>240 || !ClientToScreen(gui.caret,ref p))return Rect.Empty;
@@ -126,11 +150,13 @@ partial class PulseWindow {
             if(!displaced || ++clearTicks<3)return;
         }else{
             clearTicks=0;
-            var current=new Rect(frame.Left+offset.X,frame.Top+offset.Y,home.Width,home.Height);
+            var origin=parkedOrigin??frame.TopLeft;
+            var current=new Rect(origin.X+offset.X,origin.Y+offset.Y,home.Width,home.Height);
             if(displaced && Dodge(current,frame,caret)==current)return;
         }
         displaced=target!=home;
-        Animate(offset,TranslateTransform.YProperty,target.Top-frame.Top,240);
+        var basis=OriginFor(frame,target);
+        Animate(offset,TranslateTransform.YProperty,target.Top-basis.Y,240);
     }
     void Shape(double width,double height,int duration,bool spring=false){
         if(dragging)return;
@@ -141,20 +167,58 @@ partial class PulseWindow {
         var home=Place(area,width,height);
         var target=compact && !shell.IsMouseOver ? Dodge(home,frame,CaretArea()) : home;
         displaced=target!=home;clearTicks=0;
-        Morph(offset,TranslateTransform.XProperty,target.Left-frame.Left,duration,spring);
-        Morph(offset,TranslateTransform.YProperty,target.Top-frame.Top,duration,spring);
+        var basis=OriginFor(frame,target);
+        Morph(offset,TranslateTransform.XProperty,target.Left-basis.X,duration,spring);
+        Morph(offset,TranslateTransform.YProperty,target.Top-basis.Y,duration,spring);
         Morph(shell,WidthProperty,width,duration,spring);
         Morph(shell,HeightProperty,height,duration,spring);
     }
-    void ArrangeHome(Rect area,Point? released=null){
-        Rect frame=Place(area,W,H);
+    Point OriginFor(Rect frame,Rect target){
+        if(parkedOrigin.HasValue){
+            var origin=parkedOrigin.Value;
+            if(new Rect(origin,frame.Size).Contains(target))return origin;
+            // Only a later expansion or a caret dodge needs more drawing room.
+            PositionFrame(frame,origin+new Vector(offset.X,offset.Y));
+        }
+        return frame.TopLeft;
+    }
+    void PositionFrame(Rect frame,Point? released){
+        parkedOrigin=null;
         var origin=new Point(frame.Left-Pad,frame.Top-Pad);
         MoveWindowTo(PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.Transform(origin));
         offset.BeginAnimation(TranslateTransform.XProperty,null);
         offset.BeginAnimation(TranslateTransform.YProperty,null);
         offset.X=released.HasValue?Bound(released.Value.X-frame.Left,-Pad,W+Pad-shell.ActualWidth):0;
         offset.Y=released.HasValue?Bound(released.Value.Y-frame.Top,-Pad,H+Pad-shell.ActualHeight):0;
+    }
+    void ArrangeHome(Rect area,Point? released=null){
+        PositionFrame(Place(area,W,H),released);
         Shape(area,compact?IslandWidth:W,compact?IslandHeight:H,released.HasValue?210:0);
+    }
+    void ParkWindow(Rect area,Rect released){
+        // Re-centering the large HWND and counter-moving the WPF visual can
+        // show the old bitmap hundreds of pixels away for one compositor frame.
+        // Keep both where the drag left them. Only a real snap needs motion.
+        var home=Place(area,released.Width,released.Height);
+        var origin=released.TopLeft-new Vector(offset.X,offset.Y);
+        var delta=home.TopLeft-released.TopLeft;
+        displaced=false;clearTicks=0;
+        // Normal magnetic travel fits in the transparent margin. For a drop
+        // outside the work area, bring the surface back without changing its
+        // position inside the HWND.
+        var available=new Rect(origin,new Size(W,H));
+        available.Inflate(Pad-1,Pad-1);
+        if(!available.Contains(home)){
+            origin+=delta;
+            var matrix=PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
+            MoveWindowTo(matrix.Transform(origin-new Vector(Pad,Pad)));
+        }else{
+            if(Math.Abs(delta.X)>.001)Animate(offset,TranslateTransform.XProperty,offset.X+delta.X,135);
+            if(Math.Abs(delta.Y)>.001)Animate(offset,TranslateTransform.YProperty,offset.Y+delta.Y,135);
+        }
+        if(Math.Abs(shell.Width-home.Width)>.001)Animate(shell,WidthProperty,home.Width,180);
+        if(Math.Abs(shell.Height-home.Height)>.001)Animate(shell,HeightProperty,home.Height,180);
+        parkedOrigin=origin;
     }
     static string AnchorPath {get{return Path.Combine(Path.GetDirectoryName(LookFile),"anchor.txt");}}
     string AnchorText(){
@@ -222,6 +286,7 @@ partial class PulseWindow {
             if(!dragging && !quitting)ToggleWindow();
         }
         if(message==0x7e || message==0x2e0 || (message==0x1a && w.ToInt64()==47)){
+            lastDragPointer=null;
             int ticket=++displayChanges;
             Later(230,()=>{if(IsLoaded && !dragging && ticket==displayChanges)FitScreen();});
         }
@@ -239,7 +304,15 @@ partial class PulseWindow {
             Point? released=null;
             if(pointer.HasValue){
                 released=matrix.Transform(pointer.Value)-(Vector)dragGrab;
-                Anchor(a,new Rect(released.Value,new Size(compact?IslandWidth:W,compact?IslandHeight:H)),magnet);
+                var travel=MonitorAt(dragStart)==monitor?pointer.Value-dragStart:new Vector();
+                var drop=new Rect(released.Value,new Size(compact?IslandWidth:W,compact?IslandHeight:H));
+                Anchor(a,drop,magnet,travel);
+                if(pass==0 && shell.Width>=drop.Width-.01 && shell.Height>=drop.Height-.01 &&
+                   MonitorFromWindow(new WindowInteropHelper(this).Handle,2)==monitor){
+                    ParkWindow(a,drop);
+                    if(matrix==target.TransformFromDevice)break;
+                    continue;
+                }
             }
             ArrangeHome(a,released);
             if(matrix==target.TransformFromDevice)break;

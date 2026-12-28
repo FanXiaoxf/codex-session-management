@@ -9,6 +9,7 @@ using System.Linq;
 using Forms = System.Windows.Forms;
 
 partial class PulseWindow {
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] static extern bool CreateCaret(IntPtr owner,IntPtr bitmap,int width,int height);
     [DllImport("user32.dll")] static extern bool SetCaretPos(int x,int y);
     [DllImport("user32.dll")] static extern bool DestroyCaret();
@@ -23,10 +24,10 @@ partial class PulseWindow {
         Expect((actual.TopLeft-expected.TopLeft).Length<2.5 &&
             (actual.BottomRight-expected.BottomRight).Length<2.5,name+" actual="+actual+" expected="+expected);
     }
-    async Task CheckDrop(Point pointer,bool magnet=true){
+    async Task CheckDrop(Point pointer,bool magnet=true,bool steady=false){
         // Supply desktop pixels to the same movement and release code as mouse
         // input, without moving the user's cursor or synthesizing clicks.
-        dragGrab=compact?new Point(MiniW/2,MiniH/2):new Point(83,32);
+        BeginDrag(compact?new Point(MiniW/2,MiniH/2):new Point(83,32));
         var start=shell.PointToScreen(dragGrab);
         int steps=Math.Max(1,(int)Math.Ceiling((pointer-start).Length/24));
         for(int i=1;i<=steps;i++){
@@ -35,14 +36,51 @@ partial class PulseWindow {
             var actual=shell.PointToScreen(dragGrab);
             Expect((actual-next).Length<2.5,"follow pointer "+next+" actual="+actual);
         }
-        FinishDrag(pointer,magnet);
-        await Task.Delay(330);
+        // Equal final bounds can hide a native move followed by an opposite
+        // visual translation. Measure both, including any deferred DPI refit.
+        var window=PointToScreen(new Point());
+        var held=shell.PointToScreen(dragGrab);
+        double drift=0;
+        EventHandler sample=(s,e)=>{
+            drift=Math.Max(drift,(PointToScreen(new Point())-window).Length);
+            drift=Math.Max(drift,(shell.PointToScreen(dragGrab)-held).Length);
+        };
+        if(steady)System.Windows.Media.CompositionTarget.Rendering+=sample;
+        try{
+            FinishDrag(pointer,magnet);
+            if(steady)sample(null,null);
+            await Task.Delay(330);
+            if(steady){
+                sample(null,null);
+                Expect(drift<1,"release moved window or capsule by "+drift+"px at "+pointer);
+            }
+        }finally{
+            if(steady)System.Windows.Media.CompositionTarget.Rendering-=sample;
+        }
         var area=WorkArea(MonitorAt(pointer));
         var source=(HwndSource)PresentationSource.FromVisual(this);
         Expect(Math.Abs(source.CompositionTarget.TransformToDevice.M11*96-GetDpiForWindow(source.Handle))<1,
             "window and WPF scale disagree");
         Expect(WorkArea()==area && area.Contains(SurfaceBounds()),"drop visible on target "+area+" actual="+SurfaceBounds());
         ExpectBounds(Place(area,compact?MiniW:W,compact?MiniH:H),"drop");
+    }
+    async Task CheckInterruptedDrag(Rect area,string animation,List<string> log){
+        var matrix=PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
+        var pointer=matrix.Transform(new Point(area.Left+area.Width*.6,area.Top+area.Height*.4));
+        BeginDrag(new Point(MiniW/2,MiniH/2));
+        MoveDrag(pointer);
+        var held=shell.PointToScreen(dragGrab);
+        Expect((held-pointer).Length<2.5,"initial grab during "+animation);
+        await Task.Delay(350);
+        var drift=(shell.PointToScreen(dragGrab)-held).Length;
+        Expect(drift<1,"pointer drift during "+animation+": "+drift);
+        // Mouse up can be ahead of the last move delivered to WPF.
+        var release=pointer-new Vector(0,15);
+        FinishDrag(release,false);
+        await Task.Delay(300);
+        Expect((shell.PointToScreen(dragGrab)-release).Length<2.5,"last position during "+animation);
+        ExpectBounds(Place(area,MiniW,MiniH),"settled "+animation);
+        log.Add("grab during "+animation+" PASS drift="+drift+"px");
     }
     async void CheckDock(){
         var log=new List<string>();
@@ -63,8 +101,18 @@ partial class PulseWindow {
             }
             log.Add("geometry 75 positions PASS");
             SetQuiet(-1);
-            Toggle(true);await Task.Delay(470);
+            anchorX=anchorY=1;
+            ArrangeHome(a);
+            Toggle(true);await Task.Delay(120);
+            await CheckInterruptedDrag(a,"fold",log);
             Expect(compact && active==null,"need an idle capsule");
+            BeginDrag(new Point(MiniW/2,MiniH/2));
+            var nearEdge=PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.Transform(
+                new Point(a.Left+30+dragGrab.X,a.Top+30+dragGrab.Y));
+            MoveDrag(nearEdge);
+            FinishDrag(nearEdge,true);
+            await Task.Delay(40);
+            await CheckInterruptedDrag(a,"snap",log);
             var displays=Forms.Screen.AllScreens.OrderBy(s=>s.Primary).ToArray();
             foreach(var display in displays){
               var work=display.WorkingArea;
@@ -73,7 +121,7 @@ partial class PulseWindow {
               var seam=new Point(Bound(previous.X,work.Left+3,work.Right-3),
                   Bound(previous.Y,work.Top+3,work.Bottom-3));
               await CheckDrop(seam);
-              await CheckDrop(center);
+              await CheckDrop(center,steady:true);
               Expect((shell.PointToScreen(dragGrab)-center).Length<2.5,"capsule release at center");
               var saved=AnchorText();
               Expect(ReadAnchor(saved)==MonitorAt(center) && restoreCompact,"saved display");
@@ -84,9 +132,19 @@ partial class PulseWindow {
                   " area="+screen+" actual="+SurfaceBounds());
               ExpectBounds(Place(screen,MiniW,MiniH),"restore on monitor");
               var bottom=shell.PointToScreen(dragGrab);
+              var shortPull=bottom-new Vector(0,12);
+              await CheckDrop(shortPull,steady:true);
+              Expect((shell.PointToScreen(dragGrab)-shortPull).Length<2.5,"short pull away from bottom");
+              await CheckDrop(bottom-new Vector(0,3));
+              Expect(anchorY==1,"snap on return to bottom");
               var above=new Point(bottom.X,work.Top+work.Height*.21);
-              await CheckDrop(above);
+              await CheckDrop(above,steady:true);
               Expect((shell.PointToScreen(dragGrab)-above).Length<2.5,"bottom to top, no horizontal motion");
+              var moved=AnchorText();
+              anchorY=1;
+              FitScreen(ReadAnchor(moved));
+              await Task.Delay(100);
+              Expect((shell.PointToScreen(dragGrab)-above).Length<2.5,"restore upward drop");
               foreach(double x in new[]{0.0,1.0}){
                 foreach(double y in new[]{0.0,1.0}){
                     var drop=new Point(x==0?screen.Left+25+dragGrab.X:screen.Right-25-dragGrab.X,
@@ -101,12 +159,16 @@ partial class PulseWindow {
                     ExpectBounds(Place(screen,MiniW,MiniH),"return");
                 }
               }
-              log.Add("capsule crossing, vertical drag, 4 corners, panel, restore PASS "+screen.Width+"x"+screen.Height);
+              log.Add("capsule crossing, vertical drag, stable release, 4 corners, panel, restore PASS "+screen.Width+"x"+screen.Height);
             }
             Toggle(false);await Task.Delay(435);
             foreach(var display in displays){
                 var work=display.WorkingArea;
                 await CheckDrop(new Point(work.Left+work.Width/3,work.Top+work.Height/5));
+                var screen=WorkArea();
+                var inside=new Point(screen.Left+(screen.Width-W)/2+83,screen.Top+(screen.Height-H)/2+32);
+                await CheckDrop(PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.Transform(inside),
+                    magnet:false,steady:true);
                 var backupPanel=AnchorText();
                 Expect(ReadAnchor(backupPanel)==MonitorAt(shell.PointToScreen(dragGrab)) && !restoreCompact,"panel display");
             }
@@ -122,7 +184,7 @@ partial class PulseWindow {
             ReadAnchor("NaN -3 0 0 1");
             Expect(backup==AnchorText(),"invalid anchor");
             log.Add("free position, anchor roundtrip PASS");
-            // Give our own separate foreground test window a real Win32 caret.
+            // Use a native caret on our own UI thread, even when the test is in the background.
             anchorX=.18;anchorY=.27;
             ArrangeHome(a);await Task.Delay(180);
             var home=SurfaceBounds();
@@ -137,7 +199,7 @@ partial class PulseWindow {
                 Expect(created && SetCaretPos(15,9) && ShowCaret(hwnd),"native caret");
                 await Task.Delay(90);
                 var caret=CaretArea();
-                Expect(!caret.IsEmpty && home.IntersectsWith(caret),"foreground caret");
+                Expect(!caret.IsEmpty && home.IntersectsWith(caret),"test window caret");
                 CheckCaret();await Task.Delay(330);
                 Expect(displaced && !SurfaceBounds().IntersectsWith(caret),"avoid");
                 DestroyCaret();created=false;
