@@ -6,10 +6,10 @@
 
 本次构建使用 Python 3.12、Pillow、Zig 0.14.1、uv 管理的 CPython 3.12.13 和 [apple-codesign 0.29.0](https://github.com/indygreg/apple-platform-rs/releases/tag/apple-codesign%2F0.29.0)。在项目根目录准备好以下构建依赖。
 
-1. 用 `python -m pip install --target build/mac-tools ziglang==0.14.1` 准备编译器。执行打包脚本的 Python 需要 Pillow。
+1. 按[源码版说明](../../README.md#源码版)准备项目的 Python 3.12 虚拟环境。用 `uv pip install --python .venv\Scripts\python.exe Pillow` 安装图标处理依赖，再用 `uv pip install --python .venv\Scripts\python.exe --target build/mac-tools ziglang==0.14.1` 准备编译器。
 2. 用 `uv python install --no-bin --install-dir build/mac-python cpython-3.12.13-macos-aarch64-none cpython-3.12.13-macos-x86_64-none` 准备 Mac 运行文件。使用两个完整版本目录里的 `bin/python3.12`，不依赖版本别名或符号链接。使用的是含内置 SQLite 模块的独立解释器。
 3. 将核验过的 Windows 版 `rcodesign.exe` 放入 `build/mac-sign` 下，或通过 `--signer` 指定其位置。
-4. 执行 `python -B macos/portable/package.py`。程序分别编译两种架构并将它们合为通用可执行文件。编译时使用的框架声明仅用于链接，运行时由 Mac 提供系统框架。
+4. 执行 `.\Pulse-Python.cmd -B macos/portable/package.py`。程序分别编译两种架构并将它们合为通用可执行文件。编译时使用的框架声明仅用于链接，运行时由 Mac 提供系统框架。
 
 脚本只打包列出的后端和本地界面文件。它为应用做临时签名，检查两种架构的代码页、资源清单与 ZIP 完整性。此过程不使用开发者证书或 Apple 公证服务。更新 Python 运行文件后需重新核对静态模块和动态库依赖。
 

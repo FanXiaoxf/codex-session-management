@@ -4,9 +4,12 @@ from contextlib import closing, redirect_stdout
 import io
 import json
 from pathlib import Path
+import re
 import sqlite3
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from manage_hooks import EVENTS, FOLDER, manage
 from pulse_attention import hook_attention, hook_events
@@ -29,8 +32,12 @@ def payload(name="PermissionRequest", **fields):
 
 class SyntheticHome(unittest.TestCase):
     def setUp(self):
-        # The shell command validator rejects punctuation in Windows sandbox TEMP paths.
-        temp = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent)
+        # Registration requires a shell-safe home. Either the sandbox TEMP
+        # directory or the checkout itself can contain spaces.
+        parent = Path(__file__).resolve().parent
+        if not re.fullmatch(r"[\w:\\./-]+", str(parent)):
+            parent = Path(tempfile.gettempdir()).resolve()
+        temp = tempfile.TemporaryDirectory(dir=parent)
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name).resolve()
         self.config = self.home / "hooks.json"
@@ -94,6 +101,25 @@ class ListenerTests(SyntheticHome):
 
 
 class RegistrationTests(SyntheticHome):
+    def setUp(self):
+        super().setUp()
+        self.exe = Path(sys.executable).resolve()
+        if not re.fullmatch(r"[\w:\\./-]+", str(self.exe)):
+            # Register (never run) a supported fixture path for the round trip.
+            # Verify rejection of unsupported interpreter paths separately.
+            self.exe = self.home / "python.exe"
+            self.enterContext(patch("manage_hooks.sys", executable=str(self.exe)))
+
+    def test_rejects_unsafe_paths_before_writing(self):
+        for bad in ("with spaces", "with&shell"):
+            with self.subTest(path=bad):
+                with self.assertRaisesRegex(ValueError, "安装路径"):
+                    manage(self.home / bad, "install")
+                with patch("manage_hooks.sys.executable", str(self.home / bad / "python.exe")), \
+                        self.assertRaisesRegex(ValueError, "安装路径"):
+                    manage(self.home, "install")
+                self.assertEqual(list(self.home.iterdir()), [])
+
     def test_round_trip_and_no_hook_execution(self):
         existing = {"other": 1, "hooks": {
             "PreToolUse": [{"matcher": ".*", "hooks": [{"type": "command", "command": "other"}]}],
@@ -111,7 +137,8 @@ class RegistrationTests(SyntheticHome):
         config = json.loads(installed)
         for event in EVENTS:
             group = config["hooks"][event][-1]
-            self.assertIn(" -I -S -B ", group["hooks"][0]["command"])
+            self.assertEqual(group["hooks"][0]["command"],
+                             f"{self.exe} -I -S -B {self.dest / 'pulse_listener.py'}")
             if event != "PermissionRequest":
                 self.assertEqual(group["matcher"], "^request_user_input$")
         # Another tool edits a group after installation. Uninstall must preserve its hook.

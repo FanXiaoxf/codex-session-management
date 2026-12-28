@@ -67,8 +67,8 @@ def install(staged: Path, dest: Path) -> None:
 def build(check: bool = False) -> Path:
     if sys.platform != "darwin":
         raise RuntimeError("请在 macOS 13 或更新版本上构建 Pulse.app。")
-    if sys.version_info < (3, 11):
-        raise RuntimeError("请使用 Python 3.11 或更新版本执行此脚本。")
+    if sys.version_info[:2] != (3, 12):
+        raise RuntimeError("请使用 Python 3.12 构建 Pulse.app。")
     import sqlite3  # noqa: F401 - the on-device backend needs this standard module
 
     swift = ["/usr/bin/xcrun", "swift"]

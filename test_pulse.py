@@ -120,7 +120,7 @@ class Cases(unittest.TestCase):
                 self.assertEqual(len(mon.event_log),1)
                 mon.signals.feed(status(["waitingOnApproval"]))
                 self.assertEqual(mon.snapshot()[0]["status"],"待审批")
-                with patch("pulse.sys.platform", "win32"), patch("pulse.os.startfile",create=True) as launch:
+                with patch("pulse.sys", platform="win32"), patch("pulse.os.startfile",create=True) as launch:
                     mon.open(TID)
                     launch.assert_called_once_with("codex://threads/"+TID)
                 self.assertEqual(mon.snapshot()[0]["status"],"待审批")
@@ -238,6 +238,30 @@ class Reconnect(unittest.TestCase):
         self.check("重连中")
         self.history.execute("UPDATE thread_items SET turn_id='current'")
         self.check("运行中")
+
+    def test_progress_remains_recent_after_retry_expires(self):
+        self.event(stamp=1980)
+        self.history.execute("""INSERT INTO thread_items(thread_id,turn_id,completed_at_ms)
+                                VALUES(?, 'current', 1999000)""", (TID,))
+        self.assertEqual(self.check("运行中")["updated"], 1999)
+        self.now.return_value = 2071
+        self.assertEqual(self.check("运行中")["updated"], 1999)
+        self.now.return_value = 2090
+        self.check("待核实")
+
+    def test_future_fraction_does_not_hide_previous_retry(self):
+        self.event(stamp=1980)
+        self.event(stamp=2000, nanos=900000000, body="request failed")
+        self.now.return_value = 2000.5
+        self.assertEqual(self.check("重连中")["updated"], 1980)
+        self.now.return_value = 2001
+        self.check("待核实")
+
+    def test_future_item_does_not_hide_valid_progress_in_same_column(self):
+        self.event(stamp=1980)
+        self.history.executemany("""INSERT INTO thread_items(thread_id,turn_id,created_at_ms)
+                                    VALUES(?, 'current', ?)""", [(TID, 1999000), (TID, 2001000)])
+        self.assertEqual(self.check("运行中")["updated"], 1999)
 
     def test_live_and_pending_priorities(self):
         signals = self.monitor.signals

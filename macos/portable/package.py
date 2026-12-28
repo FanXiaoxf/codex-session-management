@@ -10,6 +10,9 @@ import sys
 import tempfile
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
+if __name__ == "__main__" and sys.version_info[:2] != (3, 12):
+    raise SystemExit("请使用 Python 3.12 打包 macOS 通用版。")
+
 from PIL import Image
 from compiler import ARCHES, ROOT, HERE, compile_gui, universal
 from verify import verify_app

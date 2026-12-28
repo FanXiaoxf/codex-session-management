@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import approval_probe
 from pulse import Monitor, Signals
 from pulse_attention import answered_keys, pending_questions, read_questions
 
@@ -48,6 +49,23 @@ def flag(turn, *waiting):
 
 def insert(db, seq, item, tid=TID, turn="b"):
     db.execute("INSERT INTO thread_items VALUES(?,?,?,?,?,?)", (tid, turn, seq, *item))
+
+
+class ApprovalProbe(unittest.TestCase):
+    def test_windows_cli_resolution(self):
+        for names, expected in ((("codex.exe",), "codex.exe"),
+                                (("codex.cmd",), "codex.cmd"),
+                                (("codex.cmd", "codex.exe"), "codex.cmd")):
+            available = {name: "cli/" + name for name in names}
+            with self.subTest(names=names), patch("approval_probe.shutil.which", side_effect=available.get):
+                self.assertEqual(approval_probe._codex_cli(), available[expected])
+
+    def test_missing_cli_stops_before_starting_fixture(self):
+        with patch("approval_probe.shutil.which", return_value=None), \
+                patch("approval_probe.ThreadingHTTPServer") as server:
+            with self.assertRaisesRegex(approval_probe.ProbeError, r"codex\.cmd.*codex\.exe"):
+                approval_probe.run_probe()
+            server.assert_not_called()
 
 
 class Questions(unittest.TestCase):

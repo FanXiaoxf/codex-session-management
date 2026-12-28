@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 import subprocess
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -26,7 +27,9 @@ class DarwinTests(unittest.TestCase):
     def setUp(self):
         temp = self.enterContext(TemporaryDirectory(prefix="Pulse #测试 % "))
         self.home = Path(temp).resolve()
-        self.enterContext(patch("sys.platform", "darwin"))
+        # Exercise the adapters without changing the platform of stdlib imports.
+        for module in ("pulse", "pulse_projects", "pulse_notices", "pulse_rpc"):
+            self.enterContext(patch(f"{module}.sys", SimpleNamespace(platform="darwin")))
         self.enterContext(patch.object(Path, "home", return_value=self.home))
         self.enterContext(patch.dict(os.environ, CODEX_HOME="", LOCALAPPDATA=str(self.home / "ignored")))
 

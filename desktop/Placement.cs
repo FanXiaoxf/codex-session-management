@@ -208,6 +208,12 @@ partial class PulseWindow {
         // position inside the HWND.
         var available=new Rect(origin,new Size(W,H));
         available.Inflate(Pad-1,Pad-1);
+        // On a shorter display the old bottom offset may lie outside the
+        // resized HWND. Rebase the frame before preserving the drop position.
+        if(!available.Contains(released)){
+            ArrangeHome(area,released.TopLeft);
+            return;
+        }
         if(!available.Contains(home)){
             origin+=delta;
             var matrix=PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
@@ -248,13 +254,13 @@ partial class PulseWindow {
     }
     void BeginPlacement(){
         PreviewMouseMove+=(s,e)=>{
-            if(!dragging)return;
+            if(!dragging || !IsMouseCaptured)return;
             e.Handled=true;
             if(e.LeftButton==MouseButtonState.Pressed)MoveDrag(PointerPixels());
             else EndDrag();
         };
         PreviewMouseLeftButtonUp+=(s,e)=>{
-            if(!dragging)return;
+            if(!dragging || !IsMouseCaptured)return;
             e.Handled=true;
             EndDrag();
         };

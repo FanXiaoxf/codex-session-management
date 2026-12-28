@@ -24,6 +24,37 @@ partial class PulseWindow {
         Expect((actual.TopLeft-expected.TopLeft).Length<2.5 &&
             (actual.BottomRight-expected.BottomRight).Length<2.5,name+" actual="+actual+" expected="+expected);
     }
+    void ExpectInsideWindow(){
+        // Screen coordinates alone don't detect a visual clipped by its own host.
+        var local=new Rect(shell.TranslatePoint(new Point(),stage),shell.RenderSize);
+        var client=new Rect(stage.RenderSize);
+        client.Inflate(.5,.5);
+        Expect(client.Contains(local),"surface clipped by window: "+local+" in "+client);
+    }
+    async Task CheckShorterHost(Rect area,List<string> log){
+        // Model a bottom-docked capsule crossing to a shorter work area,
+        // independent of which monitor sizes are available to the test.
+        double original=H;
+        anchorX=anchorY=1;
+        try{
+            H=600;Height=H+2*Pad;
+            ArrangeHome(area);
+            UpdateLayout();
+            var released=Place(area,MiniW,MiniH);
+            H=480;Height=H+2*Pad;
+            Build();
+            ParkWindow(area,released);
+            await Task.Delay(330);
+            ExpectBounds(released,"shorter host");
+            ExpectInsideWindow();
+            log.Add("shorter host 600 -> 480 PASS");
+        }finally{
+            H=original;Height=H+2*Pad;
+            Build();
+            ArrangeHome(area);
+            UpdateLayout();
+        }
+    }
     async Task CheckDrop(Point pointer,bool magnet=true,bool steady=false){
         // Supply desktop pixels to the same movement and release code as mouse
         // input, without moving the user's cursor or synthesizing clicks.
@@ -63,6 +94,7 @@ partial class PulseWindow {
             "window and WPF scale disagree");
         Expect(WorkArea()==area && area.Contains(SurfaceBounds()),"drop visible on target "+area+" actual="+SurfaceBounds());
         ExpectBounds(Place(area,compact?MiniW:W,compact?MiniH:H),"drop");
+        ExpectInsideWindow();
     }
     async Task CheckInterruptedDrag(Rect area,string animation,List<string> log){
         var matrix=PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
@@ -71,6 +103,17 @@ partial class PulseWindow {
         MoveDrag(pointer);
         var held=shell.PointToScreen(dragGrab);
         Expect((held-pointer).Length<2.5,"initial grab during "+animation);
+        // The simulated drag has no mouse capture. Moving the window under
+        // the system cursor can send unrelated input during this wait.
+        var move=new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount){
+            RoutedEvent=System.Windows.Input.Mouse.PreviewMouseMoveEvent
+        };
+        RaiseEvent(move);
+        Expect(!move.Handled && dragging,"uncaptured mouse move interrupted "+animation);
+        var up=new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,
+            Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=PreviewMouseLeftButtonUpEvent};
+        RaiseEvent(up);
+        Expect(!up.Handled && dragging,"uncaptured mouse up interrupted "+animation);
         await Task.Delay(350);
         var drift=(shell.PointToScreen(dragGrab)-held).Length;
         Expect(drift<1,"pointer drift during "+animation+": "+drift);
@@ -113,6 +156,7 @@ partial class PulseWindow {
             FinishDrag(nearEdge,true);
             await Task.Delay(40);
             await CheckInterruptedDrag(a,"snap",log);
+            await CheckShorterHost(a,log);
             var displays=Forms.Screen.AllScreens.OrderBy(s=>s.Primary).ToArray();
             foreach(var display in displays){
               var work=display.WorkingArea;

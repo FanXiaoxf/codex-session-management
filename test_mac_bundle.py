@@ -32,6 +32,13 @@ class MacBundleTests(unittest.TestCase):
         self.assertEqual(files, set(build.BACKEND))
         self.assertFalse(files.intersection({"pulse_ui.py", "manage_hooks.py", "pulse_desktop.py"}))
 
+    def test_wrong_build_python_stops_before_swift(self):
+        with patch.object(build, "sys", platform="darwin", version_info=(3, 13, 0)), \
+                patch("macos.build.subprocess.run") as run:
+            with self.assertRaisesRegex(RuntimeError, r"3\.12"):
+                build.build()
+            run.assert_not_called()
+
     def test_keeps_unrelated_bundle_and_rolls_back_on_error(self):
         dest = self.home / "Pulse.app"
         dest.mkdir()
@@ -67,10 +74,15 @@ class MacBundleTests(unittest.TestCase):
         self.assertEqual([r["group"] for r in snap["rows"]], [1, 2])
         self.assertEqual(snap["rows"][0]["title"], "检查浮窗")
         self.assertEqual(len(snap["alerts"]), 1)
-        # Use the Darwin preferences branch even on a Windows development machine.
-        boot = ("import sys; sys.platform='darwin'; sys.modules['tkinter']=None; "
-                "import pulse_bridge; pulse_bridge.main()")
+        # Only the preference adapter should see Darwin. Path.as_uri() can
+        # import urllib.request lazily, which needs the host's real platform.
+        boot = ("import sys; sys.modules['tkinter']=None; "
+                "from types import SimpleNamespace; import pulse_bridge, pulse_projects; "
+                "pulse_projects.sys = SimpleNamespace(platform='darwin'); pulse_bridge.main()")
         initial = json.loads(run("-c", boot)[0])
+        self.assertFalse(initial["error"], initial["error"])
+        self.assertEqual([r["group"] for r in initial["rows"]], [1, 2])
+        self.assertEqual(len(initial["alerts"]), 1)
         key = initial["rows"][0]["project_key"]
         ops = [{"op": "select", "keys": [key], "ticket": "filter"},
                {"op": "dismiss", **initial["alerts"][0]},
@@ -92,7 +104,8 @@ class MacBundleTests(unittest.TestCase):
         self.assertIsNone(json.loads(path.read_text(encoding="utf-8"))["projects"])
 
     def test_mac_entry_routes_gui_and_preserves_cli(self):
-        with patch("sys.platform", "darwin"), patch("pulse.subprocess.call", return_value=0) as call:
+        with patch.object(pulse, "sys", platform="darwin", executable=sys.executable, stdout=sys.stdout), \
+                patch("pulse.subprocess.call", return_value=0) as call:
             with patch("sys.argv", ["pulse.py"]), self.assertRaises(SystemExit) as result:
                 pulse.main()
             self.assertEqual(result.exception.code, 0)

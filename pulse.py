@@ -170,11 +170,42 @@ class ReviewCounter:
             return changes
 
 
+def recent_progress(history, windows, now):
+    """Keep current-turn progress for its own 90 seconds, independent of log availability."""
+    result = {}
+    try:
+        fields = {r[1] for r in history.execute("PRAGMA table_info(thread_items)")}
+        # One lookup per indexed (thread, turn). Filter each clock before MAX
+        # so an item recorded after the snapshot cannot hide an earlier item.
+        columns = ", ".join(
+            f"MAX(CASE WHEN {k} BETWEEN :since AND :now THEN {k} END)"
+            for k in ("created_at_ms", "started_at_ms", "completed_at_ms") if k in fields)
+        if not columns:
+            return result
+        query = f"""SELECT {columns} FROM thread_items
+                    WHERE thread_id=:tid AND turn_id=:turn"""
+        for tid, (turn_id, since) in windows.items():
+            latest = history.execute(query, {"tid": tid, "turn": turn_id,
+                "since": since * 1000, "now": now * 1000}).fetchone()
+            progress = max((t for t in latest if isinstance(t, (int, float))), default=0)
+            if progress:
+                result[tid] = progress / 1000
+    except sqlite3.Error:
+        pass
+    return result
+
+
 def retry_activity(home, history, turns, now):
     """Return (last activity, still retrying) for selected desktop turns only."""
-    result = {}
-    if not turns:
-        return result
+    windows = {}
+    for tid, turn in turns.items():
+        start = updated_seconds(turn["started_at"])
+        if 0 < start <= now and turn["turn_id"]:
+            windows[tid] = (turn["turn_id"], max(start, now - 90))
+    if not windows:
+        return {}
+    progress = recent_progress(history, windows, now)
+    result = {tid: (stamp, False) for tid, stamp in progress.items()}
     try:
         with closing(readonly(home / "logs_2.sqlite")) as logs:
             logs.execute("PRAGMA busy_timeout=30")
@@ -188,30 +219,15 @@ def retry_activity(home, history, turns, now):
             # Test the latest event, including failures. No log text leaves SQLite.
             query = f"""SELECT ts + {fraction}, instr(feedback_log_body,'retrying response stream') > 0
                 FROM logs WHERE thread_id=? AND ts BETWEEN ? AND ?
+                AND ts + {fraction} BETWEEN ? AND ?
                 AND target='codex_core::responses_retry' {tail}
                 ORDER BY ts DESC,{order}id DESC LIMIT 1"""
-            columns = None
-            for tid, turn in turns.items():
-                start = updated_seconds(turn["started_at"])
-                if not start or start > now or not turn["turn_id"]:
-                    continue
-                since = max(start, now - 90)
-                event = logs.execute(query, (tid, int(since), int(now))).fetchone()
-                if not event or not event[1] or not since <= event[0] <= now:
-                    continue
+            for tid, (_, since) in windows.items():
+                event = logs.execute(query, (tid, int(since), int(now), since, now)).fetchone()
                 # A retry can itself touch the rollout file. Only newer items
                 # of this exact turn are evidence that the stream resumed.
-                if columns is None:
-                    fields = {r[1] for r in history.execute("PRAGMA table_info(thread_items)")}
-                    columns = ", ".join(f"MAX({k})" for k in
-                        ("created_at_ms", "started_at_ms", "completed_at_ms") if k in fields)
-                progress = 0
-                if columns:
-                    latest = history.execute(f"""SELECT {columns} FROM thread_items
-                        WHERE thread_id=? AND turn_id=?""", (tid, turn["turn_id"])).fetchone()
-                    progress = max((t / 1000 for t in latest if isinstance(t, (int, float))
-                                    and 0 < t <= now * 1000), default=0)
-                result[tid] = (max(event[0], progress), progress <= event[0])
+                if event and event[1] and event[0] >= progress.get(tid, 0):
+                    result[tid] = (event[0], True)
     except (OSError, sqlite3.Error):
         # This optional database may be locked, missing, or use an older schema.
         pass
@@ -511,6 +527,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.version_info[:2] != (3, 12):
+        raise SystemExit("Pulse 源码版需要 Python 3.12。请使用 Pulse.cmd 或 Pulse-Mac.command 启动。")
     try:
         main()
     except KeyboardInterrupt:

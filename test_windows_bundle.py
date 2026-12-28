@@ -1,9 +1,14 @@
 """Check the distribution boundary without a network connection or a GUI."""
 from hashlib import sha256
+import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import venv
 from zipfile import ZipFile
 
 import pack_windows as pack
@@ -22,6 +27,32 @@ class WindowsBundleTests(unittest.TestCase):
     def test_rejects_unverified_runtime(self):
         with patch.object(pack, "ROOT", self.home), self.assertRaises(ValueError):
             pack.runtime_archive()
+
+    def test_wrong_build_python_stops_before_download(self):
+        for minor in (11, 13, 14):
+            with self.subTest(minor=minor), patch("pulse_desktop.sys", version_info=(3, minor, 0)), \
+                    patch("sys.argv", ["pack_windows.py"]), patch.object(pack, "runtime_archive") as archive:
+                with self.assertRaisesRegex(SystemExit, r"3\.12"):
+                    pack.main()
+                archive.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "Windows launcher")
+    def test_launcher_validates_local_venv_without_python_on_path(self):
+        shutil.copyfile(pack.ROOT / "Pulse-Python.cmd", self.home / "Pulse-Python.cmd")
+        venv.create(self.home / ".venv", with_pip=False)
+        (self.home / "probe.py").write_text(
+            "from pathlib import Path\nimport sys\n"
+            "assert sys.version_info[:2] == (3, 12)\n"
+            "assert Path(sys.executable) == Path.cwd() / '.venv/Scripts/python.exe'\n"
+            "sys.exit(17)\n", encoding="utf-8")
+        result = subprocess.run([os.environ["COMSPEC"], "/d", "/c", "Pulse-Python.cmd -I -B probe.py"],
+                                cwd=self.home, env=dict(os.environ, PATH=os.environ["SystemRoot"]),
+                                capture_output=True, timeout=10)
+        if sys.version_info[:2] == (3, 12):
+            self.assertEqual(result.returncode, 17, result.stderr)
+        else:
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn(b"Pulse requires Python 3.12", result.stderr)
 
     def test_payload_contains_only_runtime_and_selected_backend(self):
         bundle = self.home / "payload.zip"

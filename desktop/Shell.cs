@@ -322,7 +322,16 @@ partial class PulseWindow : Window
                 return 1;
             }
         }
-        string python=args.Length>0?args[0]:"python.exe";
+        // A development build opened directly must not pick an unrelated Python from PATH.
+        string python=args.Length>0?args[0]:Path.GetFullPath(Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory,@"..\.venv\Scripts\python.exe"));
+        if(args.Length==0){
+            var version=File.Exists(python)?System.Diagnostics.FileVersionInfo.GetVersionInfo(python):null;
+            if(version==null || version.FileMajorPart!=3 || version.FileMinorPart!=12){
+                MessageBox.Show("请在项目中配置 Python 3.12 并通过 Pulse.cmd 启动。","Pulse");
+                return 1;
+            }
+        }
         if(args.Length<2)return RunDesktop(app,python);
         if(args[1].StartsWith("--login=")){
             string login=args[1].Substring(8);

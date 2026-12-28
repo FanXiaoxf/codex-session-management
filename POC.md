@@ -1,5 +1,7 @@
 # Pulse 本机验证报告
 
+当前复测使用项目内的 Python 3.12，环境准备见[源码版说明](README.md#源码版)。下文的历史记录保留当时的版本。
+
 ## Windows 浮窗偏好与启动方式
 
 2026-12-28 在 Windows 上使用示例数据检查。三个胶囊尺寸下都验证了点击区域、展开后的卡片高度和停靠边界。预览还检查了勿扰计时到期、手动恢复、提醒去重，以及快捷键的设置和关闭。托盘测试使用两条模拟会话，核对了后台刷新、勿扰切换和恢复面板。
@@ -26,9 +28,9 @@
 
 真实提问使用 WPF 按钮自动化，核对官方 Codex 新增路由日志中的窗口和会话 ID。真实测试发现首个绘制回调耗时 121.6 毫秒，随后将隐藏列表更新延后至提醒展开完成，并复用未变化的行。最终以 23 行示例数据复测，待回复、待审批、本轮结束首次绘制分别为 20.9、41.5 和 12.6 毫秒。这三项来自受控样例，不代表第二次真实提问。未再次触发真实审批或真实结束。绘制回调只能表示界面线程的响应情况。
 
-- `python -B -X utf8 pulse_desktop.py --check-dock` 在真实工作区执行定位与光标测试，不保存布局。
-- `python -B -X utf8 pulse_desktop.py --profile-island` 使用独立示例测量三类提醒的首帧与绘制间隔，不连接会话后端。
-- `python -B -X utf8 pulse_desktop.py --preview` 测试示例卡片并导出预览。下方 0.5.1 所列的真实会话测试命令仍适用。
+- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --check-dock` 在真实工作区执行定位与光标测试，不保存布局。
+- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --profile-island` 使用独立示例测量三类提醒的首帧与绘制间隔，不连接会话后端。
+- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --preview` 测试示例卡片并导出预览。下方 0.5.1 所列的真实会话测试命令仍适用。
 
 ## 0.5.1 交互与提醒实测
 
@@ -44,12 +46,12 @@
 
 本次真实待回复请求从本地记录创建到浮窗卡片基本展开耗时 431 毫秒。先打开一条已读且已结束的对照会话，检查提醒卡片可见、启用且能命中，再用 WPF 自动化调用该卡片的按钮。959 毫秒内从官方桌面新增日志确认，同一窗口从对照会话返回目标会话，完整会话 ID 匹配。点击后仍保留提醒。用户亲自回答后，按同一问题标识匹配回复，约 1031 毫秒后提醒清除且胶囊收起。该次只验证了待回复，未触发新的人工审批或任务结束。单次延迟包含采样误差，后台常规轮询间隔为 1.5 秒。
 
-- `python -B -X utf8 pulse_desktop.py --profile-ui` 打开隐私实测窗口，三轮测量后退出，结果写入 `build/profile-ui.txt`。
-- `python -B -u -X utf8 verify_wpf_alert.py` 仅在需要真实跳转时手动运行。当前 Codex 会话及另一条已读结束会话需在监控范围内。出现 READY 后由当前会话发起新提问，等待自动跳回再作答。测试会短暂改变 Codex 活动会话，不会代答或修改审批策略。
+- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --profile-ui` 打开隐私实测窗口，三轮测量后退出，结果写入 `build/profile-ui.txt`。
+- `.\Pulse-Python.cmd -B -u -X utf8 verify_wpf_alert.py` 仅在需要真实跳转时手动运行。当前 Codex 会话及另一条已读结束会话需在监控范围内。出现 READY 后由当前会话发起新提问，等待自动跳回再作答。测试会短暂改变 Codex 活动会话，不会代答或修改审批策略。
 
 ## 0.5 桌面窗口
 
-2026-12-28 在 Windows 11 使用本机 .NET Framework WPF 与 Python 3.11 验证。新界面通过标准输入输出管道和监听进程交换数据，无需网络服务。首次启动使用 Windows 自带的 C# 编译器将 `desktop` 内的源码编译到 `build`。后续沿用同一版本。旧版 Tk 界面可通过 `python -B pulse.py --tk` 单独运行。
+2026-12-28 在 Windows 11 使用本机 .NET Framework WPF 与 Python 3.11 验证。新界面通过标准输入输出管道和监听进程交换数据，无需网络服务。首次启动使用 Windows 自带的 C# 编译器将 `desktop` 内的源码编译到 `build`。后续沿用同一版本。旧版 Tk 界面可通过 `.\Pulse-Python.cmd -B pulse.py --tk` 单独运行。
 
 双击 [Pulse.cmd](Pulse.cmd) 打开。点击右上角的文件夹选择项目，可按名称搜索。点击双箭头或按 Esc 收起，拖动胶囊或面板顶栏可移动。点胶囊上的数字切换对应状态，点箭头查看全部，右击打开选项。外观、关闭行为、后台通知模式和置顶会话 ID 保存在 `%LOCALAPPDATA%\Pulse\appearance.txt`，不保存会话标题、项目名或搜索内容。快捷键为 Ctrl+F 搜索会话、Ctrl+P 选项目、Ctrl+I 切换隐私、Ctrl+R 刷新。
 
@@ -61,9 +63,9 @@
 
 ### 复测
 
-- `python -B -X utf8 -m unittest discover` 验证状态、项目、提醒以及跨进程通信。
-- `python -B -X utf8 pulse_desktop.py --preview` 使用示例会话测试窗口，并导出静态预览和动效。
-- `python -B -X utf8 pulse_desktop.py --check-live` 以隐私模式验证本机数据和窗口操作，仅读取，不触发真实跳转。
+- `.\Pulse-Python.cmd -B -X utf8 -m unittest discover` 验证状态、项目、提醒以及跨进程通信。
+- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --preview` 使用示例会话测试窗口，并导出静态预览和动效。
+- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --check-live` 以隐私模式验证本机数据和窗口操作，仅读取，不触发真实跳转。
 
 ## 旧版 Tk 基线
 
@@ -77,7 +79,7 @@
 
 ## 运行
 
-在本目录双击 **[Pulse.cmd](Pulse.cmd)**。也可以用 `python -B pulse.py` 查看控制台诊断。程序直接使用本机已有的 Python 标准库，不需要安装第三方包。窗口打开期间每 1.5 秒重新读取本地状态。关闭窗口即可停止监听。
+在本目录双击 **[Pulse.cmd](Pulse.cmd)**。也可以用 `.\Pulse-Python.cmd -B pulse.py` 查看控制台诊断。程序直接使用本机已有的 Python 标准库，不需要安装第三方包。窗口打开期间每 1.5 秒重新读取本地状态。关闭窗口即可停止监听。
 
 - 点击右上角「全部项目」，直接勾选想监控的项目，确认底部的项目和会话总数，点击「应用」。按 Esc 或点击「取消」放弃改动。选择「全选当前」后可以再取消少数项目，固定名单不会自动纳入将来新增的项目。重新勾选「全部项目」并应用，即可恢复自动纳入。
 - 选择状态过滤会话。按住鼠标时冻结行，松开在原行上才打开。打开只传已在目录中找到的本地线程 ID，无需凭标题猜测。
@@ -152,14 +154,14 @@ Windows 接收 [本地会话深链](https://learn.chatgpt.com/docs/reference/com
 ## 复测命令
 
 ```powershell
-python -B pulse.py --summary
-python -B pulse.py --watch 60
-python -B pulse.py --watch 60 --include-workers
-python -B pulse.py --check-proxy
-python -B pulse.py --probe-approval
-python -B -X utf8 -m unittest discover -v
-python -B -X utf8 check_alert_window.py
-python -B -X utf8 check_window.py
+.\Pulse-Python.cmd -B pulse.py --summary
+.\Pulse-Python.cmd -B pulse.py --watch 60
+.\Pulse-Python.cmd -B pulse.py --watch 60 --include-workers
+.\Pulse-Python.cmd -B pulse.py --check-proxy
+.\Pulse-Python.cmd -B pulse.py --probe-approval
+.\Pulse-Python.cmd -B -X utf8 -m unittest discover -v
+.\Pulse-Python.cmd -B -X utf8 check_alert_window.py
+.\Pulse-Python.cmd -B -X utf8 check_window.py
 ```
 
-`--check-proxy` 返回码 2 表示没有匹配的活动实例或控制通道不可用。单元测试使用合成目录和 ID，51 项通过。窗口测试使用临时设置，以隐私模式读取真实条目，验证项目多选、计数、收起与恢复、重开窗口和隔离审批按钮。行点击只验证回调，系统跳转由单独的往返实验完成。需要复测真实跳转时运行 `python -B verify_jump.py <目标线程ID> <返回线程ID>`，将两个占位符换为实际 UUID。也可在已设置 `CODEX_THREAD_ID` 的本地 Codex 会话中运行 `python -B check_alert_jump.py`，自动回放已读任务结束并点击卡片。这两条命令都会切换两次桌面会话。
+`--check-proxy` 返回码 2 表示没有匹配的活动实例或控制通道不可用。单元测试使用合成目录和 ID，51 项通过。窗口测试使用临时设置，以隐私模式读取真实条目，验证项目多选、计数、收起与恢复、重开窗口和隔离审批按钮。行点击只验证回调，系统跳转由单独的往返实验完成。需要复测真实跳转时运行 `.\Pulse-Python.cmd -B verify_jump.py <目标线程ID> <返回线程ID>`，将两个占位符换为实际 UUID。也可在已设置 `CODEX_THREAD_ID` 的本地 Codex 会话中运行 `.\Pulse-Python.cmd -B check_alert_jump.py`，自动回放已读任务结束并点击卡片。这两条命令都会切换两次桌面会话。

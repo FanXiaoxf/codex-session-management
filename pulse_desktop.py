@@ -11,8 +11,14 @@ ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / "desktop"
 
 
+def require_python312():
+    if sys.version_info[:2] != (3, 12):
+        raise SystemExit("请使用 Python 3.12 运行 Windows 源码版或构建脚本。可通过 Pulse-Python.cmd 启动。")
+
+
 def build(runtime=None):
     """Compile a development shell or embed the portable distribution's runtime."""
+    require_python312()
     framework = Path(os.environ["SystemRoot"]) / "Microsoft.NET" / "Framework64" / "v4.0.30319"
     if not framework.exists():
         framework = framework.parent.parent / "Framework" / "v4.0.30319"
