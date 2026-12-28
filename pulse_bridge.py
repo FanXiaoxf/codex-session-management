@@ -1,0 +1,275 @@
+"""Pulse native desktop child process. Protocol output uses one UTF-8 writer."""
+
+import hashlib
+import json
+from collections import Counter, defaultdict
+import queue
+import sqlite3
+import sys
+import threading
+import time
+
+from pulse import Monitor
+from pulse_alerts import AlertQueue, event_key
+from pulse_display import group as _group, run_lab as _run_lab
+from pulse_projects import days_needed, load_scope, matches_time, save_selection, selection_path, updated_seconds
+from pulse_rpc import Observer, available
+
+
+INTERVAL = 1.5
+LAB = "隔离实验 · 本机模拟模型 · "
+ROW_FIELDS = ("id", "project_key", "project", "title", "status", "evidence", "source")
+
+
+def _token(row):
+    identity = json.dumps(event_key(row), separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
+def _public_row(row):
+    # request_ids and turn identify an event locally. Neither leaves this process.
+    return dict({name: row[name] for name in ROW_FIELDS}, updated=row.get("updated"),
+                group=_group(row), token=_token(row))
+
+
+def _message(text, error=True):
+    return {"type": "message", "text": text, "error": error}
+
+
+def _project_counts(projects, rows, selected, now):
+    # Only day buckets cross the pipe. A newly selected project is estimated
+    # from the inventory until Apply permits inspecting its turn history.
+    totals, active = defaultdict(Counter), defaultdict(Counter)
+    for row in rows:
+        key = row["project_key"]
+        if not row.get("openable", True) or (selected is not None and key not in selected):
+            continue
+        days = days_needed(row.get("updated"), now)
+        totals[key][days] += 1
+        if _group(row) in (1, 2):
+            active[key][days] += 1
+    result = []
+    for key, project in projects.items():
+        counts = totals.get(key) or Counter(project.ages)
+        item = dict(key=key, label=project.label, hint=project.hint, count=project.count)
+        if counts:
+            item["ages"] = [dict(days=d, total=n, active=active[key][d]) for d, n in sorted(counts.items())]
+        result.append(item)
+    return result
+
+
+class Bridge:
+    """One owner for the monitor, project filter, visible tokens and alert lifecycle."""
+
+    def __init__(self, monitor, preferences):
+        self.monitor = monitor
+        self.preferences = preferences
+        self.alerts = AlertQueue()
+        self.rows = {}
+        self.projects = []
+        self.notice = ""
+        self.error = ""
+        self.lab_thread = None
+        self.inbox = queue.Queue()
+        try:
+            self.selected, self.max_days, self.keep_active = load_scope(preferences)
+        except (OSError, ValueError):
+            self.selected = frozenset()  # Never widen a damaged allowlist.
+            self.max_days = 0
+            self.keep_active = False
+
+    def _in_scope(self, row, now):
+        return ((self.selected is None or row["project_key"] in self.selected)
+                and matches_time(row, self.max_days, self.keep_active, now))
+
+    def _restrict_cached_rows(self):
+        now = time.time()
+        self.rows = {tid: row for tid, row in self.rows.items() if self._in_scope(row, now)}
+
+    def refresh(self):
+        try:
+            rows = self.monitor.snapshot(self.selected)
+            now = time.time()
+            public = {r["id"]: _public_row(r) for r in rows
+                      if r.get("openable", True) and self._in_scope(r, now)}
+            projects = _project_counts(self.monitor.projects, rows, self.selected, now)
+            # Track the full selected projects so widening the time window does
+            # not turn a dismissed request into a new one.
+            self.alerts.update(rows, self.selected)
+            self.rows, self.projects = public, projects
+            self.notice = self.monitor.notice
+            self.error = "项目设置无法读取，请重新选择项目" if self.selected == frozenset() else ""
+        except Exception as exc:
+            # Avoid disclosing local paths or exception payloads over the pipe.
+            if (getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_CANTOPEN
+                    and not self.rows):
+                self.error = "无法打开本机会话库"
+            else:
+                self.error = f"同步失败 · {type(exc).__name__}，保留上次结果"
+
+    def snapshot(self):
+        # Cached results can age out even when a scan fails. Keep subsecond
+        # precision internally until the final conversion for native clients.
+        if self.max_days:
+            self._restrict_cached_rows()
+        rows = [dict(row, updated=int(updated_seconds(row["updated"]))) for row in self.rows.values()]
+        # During a brief history outage AlertQueue may remember a previous event.
+        # Only publish clickable alerts that still match a visible row.
+        alerts = []
+        for event in self.alerts.items:
+            row = self.rows.get(event["id"])
+            if row and row["token"] == _token(event):
+                alerts.append({"id": row["id"], "token": row["token"]})
+        return dict(type="snapshot", rows=rows, projects=self.projects, max_days=self.max_days,
+                    keep_active=self.keep_active,
+                    selected=None if self.selected is None else sorted(self.selected),
+                    alerts=alerts, notice=self.notice, error=self.error)
+
+    def _select(self, keys, max_days, keep_active):
+        if keys is not None and not isinstance(keys, list):
+            raise ValueError("项目列表格式不正确")
+        selected = None if keys is None else frozenset(keys)
+        save_selection(self.preferences, selected, max_days, keep_active)
+        self.selected, self.max_days, self.keep_active = selected, max_days, keep_active
+        self.alerts.restrict(selected)
+        # If the next scan fails, neither the cached rows nor the observer may
+        # continue exposing a project which the user just switched off.
+        self._restrict_cached_rows()
+        if self.monitor.rpc:
+            self.monitor.rpc.update_targets([])
+
+    def _matches(self, op, tid, token):
+        row = self.rows.get(tid) if isinstance(tid, str) else None
+        if not row or not self._in_scope(row, time.time()) or token != row["token"]:
+            return False
+        return op == "open" or any(item["id"] == tid and _token(item) == token
+                                   for item in self.alerts.items)
+
+    def _activate(self, op, tid, token):
+        # Compare both the displayed snapshot and a fresh sample. A mouse click
+        # must never consume a replacement request from the same conversation.
+        shown = self._matches(op, tid, token)
+        self.refresh()
+        if self.error or not shown or not self._matches(op, tid, token):
+            return _message("会话状态已变化或无法核实，请刷新后重试")
+        if op == "dismiss":
+            self.alerts.dismiss(tid)
+        else:
+            try:
+                self.monitor.open(tid)
+            except Exception:
+                return _message("打开会话失败，请检查 Codex 后重试")
+            self.alerts.opened(tid)
+
+    def command(self, cmd):
+        """Process a single input. Return an optional message before the next snapshot."""
+        op = cmd.get("op")
+        if op in ("open", "dismiss"):
+            return self._activate(op, cmd.get("id"), cmd.get("token"))
+        message = None
+        if op == "select":
+            try:
+                self._select(cmd["keys"], cmd.get("max_days", self.max_days),
+                             cmd.get("keep_active", self.keep_active))
+            except (KeyError, ValueError, TypeError, OSError):
+                message = _message("筛选未保存，请检查项目、天数和设置目录权限")
+        elif op == "lab":
+            if self.lab_thread is not None:
+                message = _message(LAB + "正在运行，请稍候", False)
+            else:
+                self.lab_thread = threading.Thread(target=_run_lab, args=(self.inbox,), daemon=False)
+                try:
+                    self.lab_thread.start()
+                    message = _message(LAB + "启动中…", False)
+                except RuntimeError:
+                    self.lab_thread = None
+                    message = _message(LAB + "启动失败")
+        elif op != "refresh":
+            message = _message("无法识别操作")
+        self.refresh()
+        return message
+
+    def lab_message(self, event):
+        text, color, finished = event
+        if finished:
+            self.lab_thread.join()
+            self.lab_thread = None
+        return _message(LAB + text, finished and color == "#b32030")
+
+
+def _read_commands(stream, inbox):
+    try:
+        for line in stream:
+            try:
+                cmd = json.loads(line.lstrip("\ufeff"))
+            except (ValueError, RecursionError):
+                cmd = {}
+            if not isinstance(cmd, dict):
+                cmd = {}
+            if cmd.get("op") == "quit":
+                break
+            inbox.put(cmd)
+    except (OSError, UnicodeError):
+        pass
+    finally:
+        inbox.put(None)
+
+
+def serve(monitor, preferences, source, sink):
+    def emit(obj):
+        line = json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
+        try:
+            sink.write(line)
+            sink.flush()
+        except OSError as exc:
+            # A disconnected anonymous pipe may surface as EINVAL on Windows.
+            raise BrokenPipeError from exc
+
+    bridge = Bridge(monitor, preferences)
+    observer = None
+    try:
+        if available(monitor.home):
+            observer = Observer(monitor)
+            monitor.rpc = observer
+            observer.start()
+        threading.Thread(target=_read_commands, args=(source, bridge.inbox), daemon=True).start()
+        bridge.refresh()
+        emit(bridge.snapshot())
+        deadline = time.monotonic() + INTERVAL
+        while True:
+            try:
+                cmd = bridge.inbox.get(timeout=max(0, deadline - time.monotonic()))
+            except queue.Empty:
+                cmd = {"op": "refresh"}
+            if cmd is None:
+                break
+            if isinstance(cmd, tuple):  # Trusted in-process lab event, never JSON input.
+                emit(bridge.lab_message(cmd))
+                continue
+            message = bridge.command(cmd)
+            if message:
+                emit(message)
+            snapshot = bridge.snapshot()
+            # Let clients distinguish a selection result (including a failed
+            # save) from a periodic snapshot already in the pipe.
+            ticket = cmd.get("ticket")
+            if cmd.get("op") == "select" and isinstance(ticket, str) and 0 < len(ticket) <= 64:
+                snapshot["ticket"] = ticket
+            emit(snapshot)
+            deadline = time.monotonic() + INTERVAL
+    finally:
+        if observer:
+            observer.close()
+
+
+def main():
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n", write_through=True)
+    try:
+        serve(Monitor(), selection_path(), sys.stdin, sys.stdout)
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass
+
+
+if __name__ == "__main__":
+    main()

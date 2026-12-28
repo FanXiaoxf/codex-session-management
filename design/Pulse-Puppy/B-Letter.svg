@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128" fill="#ffffff" stroke="#191919" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+  <title>有新消息</title>
+  <path d="M25 30 Q30 15 49 13 C59 5 90 11 100 31 Q113 43 107 65 C102 91 35 93 25 71 Q13 62 25 30 Z"/>
+  <path d="M35 27 C26 22 9 37 6 52 C3 64 10 73 19 71 Q29 71 30 55"/>
+  <path d="M94 24 C100 20 119 32 121 47 C125 61 117 68 111 68 Q98 68 98 52"/>
+  <path fill="#191919" stroke="none" d="M43 45 C43 39 50 39 50 45 C50 51 42 51 43 45 Z M77 42 C78 37 84 38 84 42 C84 48 76 48 77 42 Z M58 51 C58 46 70 45 70 50 C70 55 58 57 58 51 Z"/>
+  <path stroke-width="3.6" fill="none" d="M53 59 Q57 64 64 57 Q68 62 75 57"/>
+  <path fill="#93cbff" d="M18 82 Q18 74 26 74 Q62 73 100 74 Q109 74 109 82 L110 109 Q110 117 101 117 Q70 119 26 117 Q18 117 18 109 Z"/>
+  <path fill="none" stroke-width="3.4" d="M20 79 L58 99 Q64 102 69 98 L107 78 M21 114 Q35 101 50 95 M78 94 L107 114"/>
+  <path d="M28 68 C31 61 47 63 47 73 Q47 86 35 85 C23 85 20 76 28 68 Z M82 72 C84 60 101 60 105 70 Q109 82 96 84 C86 86 79 80 82 72 Z"/>
+</svg>

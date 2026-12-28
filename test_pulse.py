@@ -1,0 +1,141 @@
+"""All unit tests use synthetic databases and thread IDs. No real desktop commands."""
+import sqlite3
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from pulse import Monitor, Signals, classify, require_known, readonly, ReviewCounter
+from pulse_rpc import sample
+from pulse_display import group as _group
+
+TID = "11111111-2222-3333-4444-555555555555"
+OTHER = "aaaa1111-2222-3333-4444-555555555555"
+
+
+def status(flags, kind="active"):
+    return {"method":"thread/status/changed", "params":{"threadId":TID,
+            "status":{"type":kind, "activeFlags":flags}}}
+
+
+class Cases(unittest.TestCase):
+    def test_groups(self):
+        self.assertEqual([_group(dict(status=x)) for x in
+            ("待审批","待回复","失败","运行中","本轮结束","已中断","待核实")], [1,1,1,2,3,3,0])
+
+    def test_flags(self):
+        s = Signals()
+        s.feed(status(["waitingOnApproval","waitingOnUserInput"]))
+        self.assertEqual(s.current(TID)[0],"待审批")
+        self.assertIsNone(s.current(OTHER))
+        s.feed(status(["waitingOnUserInput"]))
+        self.assertEqual(s.current(TID)[0],"待回复")
+        s.feed(status([], "idle"))
+        self.assertIsNone(s.current(TID))
+
+    def test_parallel(self):
+        s=Signals()
+        for i in (6,7):
+            s.feed({"id":i,"method":"item/commandExecution/requestApproval","params":{"threadId":TID}})
+        for i in (6,6,7):
+            self.assertEqual(s.current(TID)[0],"待审批")
+            s.feed({"method":"serverRequest/resolved","params":{"threadId":TID,"requestId":i}})
+        self.assertIsNone(s.current(TID))
+
+    def test_auto_never_implies_manual(self):
+        s=Signals()
+        for name in ("item/autoApprovalReview/started","item/autoApprovalReview/completed"):
+            s.feed({"method":name,"params":{"threadId":TID}})
+        self.assertIsNone(s.current(TID))
+
+    def test_stale_and_terminal(self):
+        s=Signals()
+        with patch("pulse.time.monotonic",return_value=10):
+            s.feed(status(["waitingOnApproval"]))
+        with patch("pulse.time.monotonic",return_value=25):
+            self.assertIsNone(s.current(TID))
+        s.feed(status(["waitingOnApproval"]))
+        s.feed({"method":"turn/completed","params":{"threadId":TID}})
+        self.assertIsNone(s.current(TID))
+        self.assertEqual(classify(None,dict(status="inProgress"),10,800)[0],"待核实")
+        self.assertEqual(classify(None,None,10,800)[0],"未知")
+
+    def test_jump_restrictions(self):
+        rows = [{"id":TID},{"id":OTHER,"openable":False}]
+        self.assertEqual(require_known(TID,rows),"codex://threads/"+TID)
+        for bad in ("new","https://example.invalid",TID+"?a=1",TID+"\n",OTHER,None):
+            with self.assertRaises(ValueError):
+                require_known(bad,rows)
+
+    def test_observer(self):
+        s=Signals()
+        methods=[]
+        def call(method,p):
+            methods.append(method)
+            if method=="thread/loaded/list":
+                return {"data":[OTHER],"nextCursor":"x"} if not p["cursor"] else {"data":[TID]}
+            self.assertEqual(p,{"threadId":TID,"includeTurns":False})
+            return {"thread":{"id":TID,"status":{"type":"active","activeFlags":["waitingOnApproval"]}}}
+        self.assertEqual(sample(call,[TID],s),{TID})
+        self.assertEqual(methods,["thread/loaded/list","thread/loaded/list","thread/read"])
+        self.assertEqual(s.current(TID)[0],"待审批")
+
+    def test_live_wal(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            (root/"sqlite").mkdir()
+            dbs=[]
+            def setup(name,sql):
+                c=sqlite3.connect(root/name)
+                dbs.append(c)
+                c.execute("PRAGMA journal_mode=WAL")
+                c.executescript(sql)
+                return c
+            try:
+                setup("sqlite/codex.db",f"""
+                    CREATE TABLE local_thread_catalog(thread_id,display_title,cwd,source_updated_at,
+                        host_id,source_kind,originator);
+                    INSERT INTO local_thread_catalog VALUES('{TID}','A','/proj',0,'local','vscode',NULL);
+                    INSERT INTO local_thread_catalog VALUES('{OTHER}','B','/proj',0,'other','vscode',NULL);
+                    CREATE TABLE active_chat_turns(thread_id,observed_at_ms);""")
+                setup("state_5.sqlite",f"""
+                    CREATE TABLE threads(id,name,cwd,updated_at,originator,source,rollout_path,archived);
+                    INSERT INTO threads VALUES('{TID}','A','/proj',1,NULL,'vscode','',0);
+                    INSERT INTO threads VALUES('{OTHER}','B','/proj',1,NULL,'vscode','',0);""")
+                h=setup("thread_history_1.sqlite",f"""
+                    CREATE TABLE thread_turns(thread_id,turn_id,rollout_ordinal,status,started_at,completed_at);
+                    INSERT INTO thread_turns VALUES('{TID}','a',1,'completed',5,8);""")
+                logs=setup("logs_2.sqlite","CREATE TABLE logs(id INTEGER PRIMARY KEY,ts,target,feedback_log_body)")
+                mon=Monitor(root)
+                rows=mon.snapshot()
+                self.assertEqual([x["id"] for x in rows],[TID])
+                self.assertEqual(rows[0]["status"],"本轮结束")
+                h.execute("INSERT INTO thread_turns VALUES(?, 'b', 2, 'inProgress',strftime('%s','now')+0,NULL)",(TID,))
+                h.commit()
+                self.assertEqual(mon.snapshot()[0]["status"],"运行中")
+                logs.execute("INSERT INTO logs VALUES(1,0,'codex_app_server::outgoing_message',?)",
+                    ("app-server event: "+ReviewCounter.events[0]+" targeted_connections=1",))
+                logs.commit()
+                self.assertEqual(mon.snapshot()[0]["status"],"运行中")
+                self.assertEqual(len(mon.event_log),1)
+                mon.signals.feed(status(["waitingOnApproval"]))
+                self.assertEqual(mon.snapshot()[0]["status"],"待审批")
+                with patch("pulse.sys.platform", "win32"), patch("pulse.os.startfile",create=True) as launch:
+                    mon.open(TID)
+                    launch.assert_called_once_with("codex://threads/"+TID)
+                self.assertEqual(mon.snapshot()[0]["status"],"待审批")
+                self.assertFalse(mon.event_log)
+                for state,label in (("interrupted","已中断"),("failed","失败"),("completed","本轮结束")):
+                    h.execute("UPDATE thread_turns SET status=? WHERE turn_id='b'",(state,))
+                    h.commit()
+                    self.assertEqual(mon.snapshot()[0]["status"],label)
+                ro=readonly(root/"thread_history_1.sqlite")
+                with self.assertRaises(sqlite3.OperationalError):
+                    ro.execute("DELETE FROM thread_turns")
+                ro.close()
+            finally:
+                for c in dbs:
+                    c.close()
+
+
+if __name__=="__main__":
+    unittest.main()

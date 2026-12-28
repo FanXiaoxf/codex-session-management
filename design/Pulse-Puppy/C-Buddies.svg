@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128" fill="#ffffff" stroke="#191919" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+  <title>小白和小金</title>
+  <path fill="#ffcf80" d="M15 77 Q15 53 41 51 Q57 41 78 57 Q102 75 92 99 Q84 119 50 119 C26 119 11 104 15 77 Z"/>
+  <path fill="#edac51" d="M29 59 C23 56 6 74 5 86 Q3 104 14 105 Q24 105 23 92"/>
+  <path fill="#edac51" d="M75 58 C91 61 111 80 105 93 Q98 106 86 96 L83 89"/>
+  <path fill="#191919" stroke="none" d="M33 85 C33 79 40 79 40 85 C40 90 33 91 33 85 Z M61 89 C61 82 69 82 69 89 C69 94 61 94 61 89 Z M43 92 C43 87 54 89 54 93 Q53 97 47 96 Q43 95 43 92 Z"/>
+  <path fill="none" stroke-width="3.3" d="M39 99 Q42 104 48 100 Q52 105 57 101"/>
+  <path d="M41 37 C42 26 48 18 59 15 Q61 7 69 11 C80 6 102 11 108 33 C117 56 109 72 83 73 C66 78 43 71 40 57 Q36 45 41 37 Z"/>
+  <path d="M50 23 C43 20 23 39 25 53 C26 64 40 66 44 53 L46 47"/>
+  <path d="M99 18 Q110 13 121 36 C128 52 116 66 107 55 Q103 50 103 44"/>
+  <path fill="#191919" stroke="none" d="M59 41 C59 36 66 36 66 41 C66 47 59 47 59 41 Z M85 38 C85 32 92 32 92 38 C92 43 85 44 85 38 Z M70 47 C68 42 79 40 80 45 Q81 49 75 50 Q71 50 70 47 Z"/>
+  <path fill="none" stroke-width="3.2" d="M67 55 Q72 58 76 53 Q81 57 85 52"/>
+  <path d="M88 69 C94 65 106 67 106 75 C107 85 95 89 88 84 Q80 79 88 69 Z"/>
+</svg>

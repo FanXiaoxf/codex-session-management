@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Pulse</title>
+<link rel="stylesheet" href="pulse.css">
+<script defer src="pulse.js"></script>
+</head>
+<body>
+<main id="panel">
+  <header>
+    <h1 title="拖动以移动浮窗"><img src="puppy.png" alt="">Pulse</h1>
+    <button class="circle" id="search" data-icon="search" title="搜索会话 ⌘F"></button>
+    <button id="scope" title="项目和会话时间 ⌘P"><i data-icon="folder"></i><b id="scopeLabel">全部项目</b><i data-icon="down"></i></button>
+    <button class="circle" id="fold" data-icon="fold" title="收起为胶囊 Esc"></button>
+  </header>
+  <div id="searchbar" hidden><input type="search" id="query" placeholder="搜索会话或项目" aria-label="搜索会话或项目"><button id="endSearch">取消</button></div>
+  <nav id="tabs"></nav>
+  <article id="rows" class="scroll"></article>
+  <footer>
+    <span id="status" role="status">正在连接…</span>
+    <button id="refresh" title="刷新 ⌘R" data-icon="refresh"></button>
+    <button id="private" title="隐藏名称 ⌘I" data-icon="eye"></button>
+    <button id="more" title="更多选项" data-icon="more"></button>
+  </footer>
+</main>
+<section id="picker" hidden>
+  <header><h1>监控项目</h1><button class="circle" id="closePicker" data-icon="close" title="取消"></button></header>
+  <div class="box">
+    <div class="line"><b>会话时间</b><span id="rangeLabel">不限</span></div>
+    <div id="ranges"></div>
+    <label class="line" id="customLine" hidden>最近天数<input aria-label="自定义天数" id="days" inputmode="numeric" type="number" min="1" max="9999" step="1"></label>
+    <label class="line"><span>始终显示待处理和运行中的会话</span><input type="checkbox" id="keep"></label>
+  </div>
+  <label class="box line"><b>全部项目</b><small>自动包含新增项目</small><input type="checkbox" id="all"></label>
+  <div class="line"><input type="search" id="filter" placeholder="搜索项目" aria-label="搜索项目"><button id="pickCurrent">全选当前</button><button id="clear">清空</button></div>
+  <div class="scroll" id="projects"></div>
+  <div class="line"><small id="summary"></small><button id="apply">应用</button></div>
+</section>
+<section id="menu" hidden>
+  <header><h1>更多选项</h1><button class="circle" id="closeMenu" data-icon="close" title="返回"></button></header>
+  <div class="box">
+    <label class="line"><b>外观</b><select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
+    <label class="line">减少动态效果<input type="checkbox" id="reduce"></label>
+    <label class="line">勿扰模式<input type="checkbox" id="quiet"></label>
+  </div>
+  <div class="box">
+    <button class="line" id="hide"><b>后台运行</b><i data-icon="down"></i></button>
+    <small>隐藏浮窗后仍会监听会话。点击 Mac 菜单栏中的小狗图标可以重新展开浮窗。</small>
+  </div>
+  <button class="box" id="exit">退出 Pulse</button>
+</section>
+<aside id="island" hidden>
+  <div id="counts"></div>
+  <div id="alert" hidden><button id="alertBody"></button><button id="next">下一条</button><button id="dismiss" title="关闭提醒" data-icon="close"></button></div>
+</aside>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,111 @@
+"""Exercise the source launcher and staged Python resources without Apple frameworks."""
+from contextlib import redirect_stderr
+from io import StringIO
+import json
+from pathlib import Path
+import plistlib
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from macos import build, smoke
+import pulse
+
+
+class MacBundleTests(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="Pulse 测试 "))).resolve()
+        binary = self.home / "stand-in"
+        binary.write_bytes(b"not executable")
+        self.app = build.assemble(self.home / "staging", binary, Path(sys.executable))
+        self.content = self.app / "Contents"
+
+    def test_assembly_copies_only_required_backend(self):
+        info = plistlib.loads((self.content / "Info.plist").read_bytes())
+        self.assertEqual(info["PulsePython"], sys.executable)
+        self.assertEqual(info["CFBundleIdentifier"], build.IDENTIFIER)
+        self.assertTrue(info["LSUIElement"])
+        self.assertTrue((self.content / "MacOS" / info["CFBundleExecutable"]).is_file())
+        files = {p.name for p in (self.content / "Resources/backend").iterdir()}
+        self.assertEqual(files, set(build.BACKEND))
+        self.assertFalse(files.intersection({"pulse_ui.py", "manage_hooks.py", "pulse_desktop.py"}))
+
+    def test_keeps_unrelated_bundle_and_rolls_back_on_error(self):
+        dest = self.home / "Pulse.app"
+        dest.mkdir()
+        with self.assertRaises(RuntimeError):
+            build.install(self.app, dest)
+        self.assertTrue(self.app.is_dir())
+        dest.rmdir()
+        build.install(self.app, dest)
+        replacement = build.assemble(self.home / "new", self.home / "stand-in", Path(sys.executable))
+        rename = Path.rename
+
+        def fail(source, target):
+            if source == replacement:
+                raise OSError("simulated rename failure")
+            return rename(source, target)
+
+        with patch.object(Path, "rename", fail), self.assertRaises(OSError):
+            build.install(replacement, dest)
+        self.assertTrue((dest / "Contents/Info.plist").is_file())
+
+    def test_bundled_bridge_in_isolated_home(self):
+        env = smoke._fixture(self.home)
+        backend = self.content / "Resources/backend"
+        flags = [sys.executable, "-E", "-s", "-S", "-B", "-u", "-X", "utf8"]
+        def run(*args, data=b""):
+            return subprocess.run([*flags, *args], cwd=backend, env=env, input=data,
+                                  capture_output=True, check=True, timeout=12).stdout.splitlines()
+
+        # Exact command and resources used by the Swift client.
+        lines = run("pulse_bridge.py", data=b'{"op":"quit"}\n')
+        snap = json.loads(lines[0])
+        self.assertFalse(snap["error"])
+        self.assertEqual([r["group"] for r in snap["rows"]], [1, 2])
+        self.assertEqual(snap["rows"][0]["title"], "检查浮窗")
+        self.assertEqual(len(snap["alerts"]), 1)
+        # Use the Darwin preferences branch even on a Windows development machine.
+        boot = ("import sys; sys.platform='darwin'; sys.modules['tkinter']=None; "
+                "import pulse_bridge; pulse_bridge.main()")
+        initial = json.loads(run("-c", boot)[0])
+        key = initial["rows"][0]["project_key"]
+        ops = [{"op": "select", "keys": [key], "ticket": "filter"},
+               {"op": "dismiss", **initial["alerts"][0]},
+               {"op": "select", "keys": None, "ticket": "restore"},
+               {"op": "quit"}]
+        frames = [json.loads(line) for line in run("-c", boot, data=b"".join(
+            json.dumps(op).encode() + b"\n" for op in ops))]
+        self.assertFalse(any(f["error"] for f in frames))
+        filtered = next(f for f in frames if f.get("ticket") == "filter")
+        self.assertEqual(filtered["selected"], [key])
+        self.assertEqual(len(filtered["rows"]), 1)
+        self.assertTrue(filtered["alerts"])
+        self.assertTrue(any(len(f["rows"]) == 1 and not f["alerts"] for f in frames))
+        restored = next(f for f in frames if f.get("ticket") == "restore")
+        self.assertIsNone(restored["selected"])
+        self.assertEqual(len(restored["rows"]), 2)
+        self.assertEqual(restored["alerts"], [])
+        path = self.home / "Library/Application Support/Pulse/projects.json"
+        self.assertIsNone(json.loads(path.read_text(encoding="utf-8"))["projects"])
+
+    def test_mac_entry_routes_gui_and_preserves_cli(self):
+        with patch("sys.platform", "darwin"), patch("pulse.subprocess.call", return_value=0) as call:
+            with patch("sys.argv", ["pulse.py"]), self.assertRaises(SystemExit) as result:
+                pulse.main()
+            self.assertEqual(result.exception.code, 0)
+            call.assert_called_once_with([sys.executable, "-B", str(build.PACKAGE / "build.py"), "--run"])
+            with patch("sys.argv", ["pulse.py", "--tk"]), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                pulse.main()
+            with patch("sys.argv", ["pulse.py", "--summary"]), patch("pulse.Monitor") as monitor, \
+                    patch("pulse.load_scope", return_value=(None, 0, False)), patch("builtins.print"):
+                monitor.return_value.snapshot.return_value = []
+                pulse.main()
+                monitor.return_value.snapshot.assert_called_once_with(None)
+            self.assertEqual(call.call_count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
