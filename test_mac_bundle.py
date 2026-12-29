@@ -74,6 +74,53 @@ class MacBundleTests(unittest.TestCase):
             build.install(replacement, dest)
         self.assertTrue((dest / "Contents/Info.plist").is_file())
 
+    def test_image_publication_failure_rolls_back_app_and_allows_retry(self):
+        dist = self.home / "dist"
+        dist.mkdir()
+        dest = dist / "Puppy.app"
+        image = self.app.parent / "Puppy.dmg"
+        output = dist / image.name
+        image.write_bytes(b"new")
+        output.write_bytes(b"old")
+        with patch.object(Path, "replace", side_effect=PermissionError("image in use")):
+            with self.assertRaises(PermissionError):
+                build.install(self.app, dest, disk_image=image)
+            self.assertFalse(dest.exists())
+            self.assertTrue(self.app.exists())
+            prior = build.assemble(self.home / "prior", self.home / "stand-in", Path(sys.executable))
+            build.install(prior, dest)
+            marker = dest / "old-build"
+            marker.touch()
+            with self.assertRaises(PermissionError):
+                build.install(self.app, dest, disk_image=image)
+            self.assertTrue(marker.exists())
+            self.assertEqual(output.read_bytes(), b"old")
+            self.assertEqual(set(dist.iterdir()), {dest, output})
+        build.install(self.app, dest, disk_image=image)
+        self.assertFalse(marker.exists())
+        self.assertEqual(output.read_bytes(), b"new")
+        self.assertEqual(set(dist.iterdir()), {dest, output})
+
+    def test_previous_app_survives_a_second_error_during_rollback(self):
+        dist = self.home / "dist"
+        dist.mkdir()
+        dest = dist / "Puppy.app"
+        prior = build.assemble(self.home / "prior", self.home / "stand-in", Path(sys.executable))
+        build.install(prior, dest)
+        (dest / "old-build").touch()
+        rename = Path.rename
+
+        def fail_on_restore(source, target):
+            if target == dest and source != self.app:
+                raise PermissionError("restore blocked")
+            return rename(source, target)
+
+        with patch.object(Path, "rename", fail_on_restore), patch.object(Path, "replace", side_effect=OSError):
+            with self.assertRaisesRegex(PermissionError, "restore blocked"):
+                build.install(self.app, dest, disk_image=self.home / "Puppy.dmg")
+        backup, = dist.glob(".puppy-backup-*/Puppy.app")
+        self.assertTrue((backup / "old-build").exists())
+
     def test_bundled_bridge_in_isolated_home(self):
         env = smoke._fixture(self.home)
         backend = self.content / "Resources/backend"

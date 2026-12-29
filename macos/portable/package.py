@@ -144,12 +144,13 @@ def main():
         if args.dmg:
             archive = temp / (RELEASE + ".dmg")
             make_dmg(app, archive)
-            install(app, dist / app.name)
+            install(app, dist / app.name, disk_image=archive)
+            output = dist / archive.name
             print(dist / app.name)
         else:
             archive = temp / (RELEASE + ".zip")
             make_zip(app, archive)
-        output = archive.replace(dist / archive.name)
+            output = archive.replace(dist / archive.name)
         print(output, output.stat().st_size, "bytes")
 
 
