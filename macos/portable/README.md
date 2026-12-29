@@ -1,6 +1,23 @@
 # Mac 通用预览包
 
-构建后会生成 `dist/Puppy-0.7.0-macOS-Universal.zip`，内含[使用说明](使用说明.txt)。此目录是便携版的构建入口，和 SwiftUI 版本共用 Python 后端、数据协议、会话来源与项目筛选设置。
+通用版支持 macOS 13 及以上的 Apple 芯片和 Intel 机型。DMG 和 ZIP 均包含 `Puppy.app`、内置的 Python 运行环境和[使用说明](使用说明.txt)。应用使用临时签名，未经 Apple 公证。
+
+## 在 Mac 上构建 DMG
+
+需要 Xcode 命令行工具、Python 3.12 和 uv。在项目根目录运行以下命令，首次构建时用 uv 准备两种架构的独立解释器。
+
+```bash
+uvx --from 'uv==0.14.0' uv python install --no-bin --install-dir build/mac-python \
+  cpython-3.12.13-macos-aarch64-none cpython-3.12.13-macos-x86_64-none
+uv run --no-project --python 3.12 --with Pillow python -B macos/portable/package.py --dmg
+```
+
+已安装 Pillow 的 Python 3.12 环境可直接运行 `python3.12 -B macos/portable/package.py --dmg`。脚本用系统 Clang 编译两种架构，签名并验证监听器和应用，再用 `hdiutil` 创建和校验磁盘镜像。
+
+- 本机使用时，在访达中双击 `dist/Puppy.app` 即可启动。
+- 分享时，发送 `dist/Puppy-0.7.0-macOS-Universal.dmg`。对方打开镜像，将 `Puppy.app` 拖入「应用程序」即可安装。
+
+省略 `--dmg` 可生成 `dist/Puppy-0.7.0-macOS-Universal.zip`。
 
 ## 在 Windows 上构建
 
@@ -15,7 +32,7 @@
 
 ## Mac 上的验证
 
-在实际分发前，建议在两类 Mac 上分别用访达解压，在解压目录运行以下命令并实测双击启动。
+打开 DMG 或解压 ZIP，在 `Puppy.app` 所在目录运行以下命令并实测双击启动。
 
 ```sh
 codesign --verify --deep --strict --verbose=2 Puppy.app
