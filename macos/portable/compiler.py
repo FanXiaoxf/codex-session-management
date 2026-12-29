@@ -1,8 +1,9 @@
-"""Compile both Darwin executables with Clang and Zig's Mach-O linker."""
+"""Build the universal AppKit executable with the macOS SDK or Zig."""
 import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -58,6 +59,14 @@ def stubs(folder):
 
 
 def compile_gui(folder):
+    if sys.platform == "darwin":
+        binary = folder / "Puppy"
+        subprocess.run(["/usr/bin/xcrun", "clang", "-arch", "arm64", "-arch", "x86_64",
+                        "-mmacosx-version-min=13.0", "-fblocks", "-fobjc-arc", "-Wall", "-Werror", "-O2",
+                        "-framework", "AppKit", "-framework", "WebKit", "-framework", "QuartzCore",
+                        HERE / "Puppy.m", "-o", binary], check=True)
+        return binary.read_bytes()
+
     libraries = list(stubs(folder))
     env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=str(ROOT / "build/zig-global"),
                ZIG_LOCAL_CACHE_DIR=str(ROOT / "build/zig-cache"))

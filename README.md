@@ -24,7 +24,11 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 
 ## macOS
 
-**macOS 通用预览版**　按[打包说明](macos/portable/README.md)构建 `dist/Puppy-0.7.0-macOS-Universal.zip`，在 Mac 上解压，将 `Puppy.app` 拖到「应用程序」，双击打开。适用于 macOS 13+ 的 Apple 芯片和 Intel 机型，已内置 Python。采用 AppKit 和 WebKit，在 Windows 上交叉构建，只有临时签名，未经 Apple 公证或 Mac 实机验证。详见[使用说明](macos/portable/使用说明.txt)。
+**macOS 通用预览版**适用于 macOS 13 及以上的 Apple 芯片和 Intel 机型，已内置 Python。在访达中双击 `dist/Puppy.app` 即可启动浮窗，菜单栏会出现小狗图标。
+
+使用 DMG 时，双击打开 `Puppy-0.7.0-macOS-Universal.dmg`，将 `Puppy.app` 拖到「应用程序」，复制完成后推出镜像，从「应用程序」打开 Puppy。使用 ZIP 时先解压。应用使用临时签名，未经 Apple 公证。详见[使用说明](macos/portable/使用说明.txt)。
+
+在 Mac 上按[打包说明](macos/portable/README.md)准备依赖后，运行 `python3.12 -B macos/portable/package.py --dmg`，即可在项目根目录的 `dist/` 中同时生成应用和安装镜像。
 
 另有 [SwiftUI 源码预览版](macos/README.md)，供在 Mac 上使用 Swift 5.9+ 和 Python 3.12 本地构建。
 

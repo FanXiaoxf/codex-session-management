@@ -1,6 +1,6 @@
 # Puppy for Mac · 源码预览版
 
-若只需转发应用，可使用 [GitHub Releases](https://github.com/FanXiaoxf/codex-session-management/releases) 中的 macOS 通用预览包，或按[打包说明](portable/README.md)构建当前源码。此包使用 AppKit 和 WebKit，支持 Apple 芯片和 Intel，详见[便携版说明](portable/使用说明.txt)。下面介绍的是独立的 SwiftUI 源码版本。
+需要可分发的 DMG 或 ZIP 时，按[通用版打包说明](portable/README.md)构建。通用版采用 AppKit 和 WebKit，内置 Python，支持 Apple 芯片和 Intel，详见[便携版说明](portable/使用说明.txt)。下面介绍的是独立的 SwiftUI 源码版本。
 
 在「… → 会话来源」勾选 Codex、DSH 或 WorkBuddy。默认只启用 Codex。需要只保留另一个来源时，先开启它，再取消 Codex。来源偏好保存在 `~/Library/Application Support/Puppy/sources.json`。
 
