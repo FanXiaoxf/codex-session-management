@@ -1,22 +1,23 @@
-Pulse · Mac 通用预览版 0.6.1
+Pulse · Mac 通用预览版 0.7.0
 
 适用于 macOS 13 及以上，支持 Apple 芯片和 Intel。内含会话监听所需的 Python 运行环境。
 
 开始使用
 1. 在 Mac 上用访达解压 ZIP，将 Pulse.app 拖入「应用程序」文件夹。
-2. 打开 Codex 桌面版，在本机创建或打开一个项目会话。
+2. 在 Codex、DSH 或 WorkBuddy 中创建本机会话并发出消息。
 3. 双击 Pulse。浮窗之外，屏幕顶部菜单栏会出现小狗信封图标。Pulse 不显示在程序坞。
 4. 此预览版仅做了本地临时签名，未经 Apple 开发者签名或公证，尚未在 Mac 上实机验证。若系统阻止打开，请先向发送者核实来源，并遵循本机安全策略。无需关闭系统安全保护。
    Apple 官方说明 https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac
 
 日常操作
 • 拖动左上角小狗和标题来移动浮窗。点右上角双箭头或按 Esc 可以收成胶囊，拖动胶囊左侧的把手可移动。
-• 点「全部项目」选择项目和会话时间。点图钉置顶。点击会话会请求 Codex 打开聊天。请在 Codex 内完成审批和回复。
+• 点「… → 会话来源」，勾选一个或多个来源再点「应用」。首次默认只启用 Codex。
+• 点「全部项目」选择项目和会话时间。点图钉置顶。点击 Codex、WorkBuddy 会话请求打开对应聊天。DSH 只唤起主窗口。请在相应客户端完成审批和回复。
 • ⌘F 搜索会话，⌘P 筛选项目，⌘R 刷新，⌘I 隐藏或显示名称。
 • 右下角「…」可设置外观、减少动态效果、勿扰或后台运行。点击菜单栏小狗图标可展开、移回当前屏幕或退出。
 
 数据和排查
-• 浮窗只读本机 Codex 会话库，默认路径为 ~/.codex。项目和时间筛选保存在 ~/Library/Application Support/Pulse/projects.json，其余显示偏好由 macOS 保存。
-• 若列表为空，请核对 Codex 桌面端的本地会话、时间和项目筛选。若使用了自定义 CODEX_HOME，访达启动的应用可能无法读取终端中的环境变量。
+• 浮窗只读已启用客户端的本机索引，默认路径为 ~/.codex、~/.dsh 和 ~/.workbuddy。来源与项目筛选保存在 ~/Library/Application Support/Pulse 下的 sources.json 和 projects.json。
+• 若列表为空，请核对来源和本地会话，并尝试「全部项目」和「不限」时间。访达启动的应用可能无法读取终端中的 CODEX_HOME、DSH_HOME 或 WORKBUDDY_HOME。
 • Codex 版本和本机实时接口可能影响状态识别。请保留官方通知。此便携版未提供 Windows 版的开机自启动设置和全局快捷键。
 • 移除时从菜单栏退出 Pulse，再移除 Pulse.app 即可。程序包不含发送者的聊天和设置。

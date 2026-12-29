@@ -9,6 +9,8 @@ from tkinter import font, ttk
 from pulse_alerts import AlertQueue, event_key
 from pulse_display import BLUE, group as _group, run_lab as _run_lab
 from pulse_projects import load_scope, matches_time, recent_rows, save_selection, selection_path, updated_seconds
+from pulse_rpc import sync_observer
+from pulse_sources import DEFAULT_SOURCES, PROVIDERS, save_sources
 
 
 BG, INK, MUTED = "#f3f4f7", "#181a21", "#636976"
@@ -145,7 +147,7 @@ class AlertCard(tk.Canvas):
         self.create_text(w-px(18), y, text="×", fill=muted, font=("Segoe UI", 14))
         self.create_text(px(14), px(43), text=_clip(title, self.bold, w-px(28)), anchor="w",
                          fill=ink, font=self.bold)
-        hint = "打开失败 · 重试" if failed else "打开会话  ›"
+        hint = "打开失败 · 重试" if failed else ("打开 DSH  ›" if key[0].startswith("dsh:") else "打开会话  ›")
         self.create_text(px(14), px(68), text=hint, anchor="w", font=self.small,
                          fill=("#ff9996" if dark else "#b32c34") if failed else muted)
         if total > 1:
@@ -335,7 +337,8 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
         max_days = 0
         keep_active = False
     root = tk.Tk()
-    root.title("Pulse · Codex 会话 0.4.1")
+    sources = getattr(monitor, "sources", DEFAULT_SOURCES)
+    root.title("Pulse · 会话浮窗")
     icon = Path(__file__).with_name("desktop") / "Pulse.ico"
     if icon.is_file():
         try:
@@ -387,6 +390,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
 
     button(header, "收起", lambda: collapse()).pack(side="right")
     button(header, "刷新", refresh.set).pack(side="right")
+    button(header, "来源", lambda: choose_sources()).pack(side="right")
     picker = button(header, "全部项目  ▾", lambda: toggle_picker())
     picker.configure(bg="white", fg=INK, padx=px(12), state="disabled")
     picker.pack(side="right", padx=px(6))
@@ -476,6 +480,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
             title = row["title"] or row["id"][-8:]
             if privacy.get():
                 project, title = "隐私模式", "会话 " + row["id"][-6:]
+            project = row.get("provider", "Codex") + " · " + project
             data = (key, row["status"], project, title, index+1, len(items), failed_alert == key)
         else:
             browsing = failed_alert = None
@@ -503,7 +508,8 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
                 refresh.set()
             else:
                 failed_alert = None
-                alerts.opened(row["id"])
+                if row.get("provider") != "DSH":
+                    alerts.opened(row["id"])
         show_alert()
 
     banner = AlertCard(body, px, small, title_face, handle_alert)
@@ -531,6 +537,38 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
         if max_days:
             text += f" · 近 {max_days} 天"
         picker.configure(text=text + ("  ▴" if chooser is not None else "  ▾"))
+
+    def choose_sources():
+        cancel_picker()
+        dialog = tk.Toplevel(root)
+        dialog.title("会话来源")
+        dialog.transient(root)
+        dialog.geometry(f"+{root.winfo_x()+px(32)}+{root.winfo_y()+px(60)}")
+        draft = {name: tk.BooleanVar(value=name in sources) for name in PROVIDERS}
+        for name, value in draft.items():
+            label = "DSH · 仅打开主窗口" if name == "DSH" else name
+            tk.Checkbutton(dialog, text=label, variable=value, font=small).pack(anchor="w", padx=16, pady=6)
+        info = tk.Label(dialog, text="至少选择一个来源，沿用项目和时间筛选", font=small)
+        info.pack(padx=14)
+
+        def apply():
+            nonlocal sources, projects
+            try:
+                sources = save_sources(preferences, [k for k, v in draft.items() if v.get()])
+            except (ValueError, OSError):
+                info.configure(text="未保存，请检查选择和设置目录权限", fg="#b32030")
+                return
+            dialog.destroy()
+            sessions.clear()
+            projects = {}
+            alerts.restrict_sources(sources)
+            picker.configure(state="disabled")
+            message.set("正在更新会话来源…")
+            select(0)
+            refresh.set()
+
+        button(dialog, "应用", apply).pack(pady=10)
+        dialog.grab_set()
 
     def cancel_picker():
         nonlocal chooser
@@ -647,7 +685,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
             canvas.create_oval(px(11), y+px(15), px(19), y+px(23), fill=color, outline="")
             title = "会话 " + row["id"][-6:] if hidden else row["title"] or row["id"][-8:]
             project = labels[row["project_key"]]
-            meta = f"{project}   ·   {_age(row['updated'])}"
+            meta = f"{row.get('provider', 'Codex')}   ·   {project}   ·   {_age(row['updated'])}"
             evidence = "会话信息已隐藏" if hidden else f"{row['source']}  ·  {row['evidence']}"
             for offset, value, face, fg, limit in (
                     (19, title, title_face, INK, w-px(129)),
@@ -675,7 +713,8 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
         if pressed and pressed == hit(e):
             try:
                 feedback.configure(text=opener(pressed), fg=MUTED)
-                alerts.opened(pressed)
+                if not pressed.startswith("dsh:"):
+                    alerts.opened(pressed)
             except Exception as exc:
                 feedback.configure(text="跳转失败" if privacy.get() else f"跳转失败 · {str(exc)[:72]}",
                                    fg="#b32030")
@@ -693,9 +732,12 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
     def poll():
         while not stop.is_set():
             refresh.clear()
-            scope = selected
+            scope = selected, sources
             try:
-                rows = monitor.snapshot(scope)
+                if scope[1] != getattr(monitor, "sources", DEFAULT_SOURCES):
+                    monitor.sources = scope[1]
+                    sync_observer(monitor)
+                rows = monitor.snapshot(scope[0])
                 results.put((scope, rows, monitor.projects, "", time.strftime("%H:%M:%S"), monitor.notice))
             except Exception as exc:
                 results.put((scope, None, None, type(exc).__name__, "", ""))
@@ -712,7 +754,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
                 lab_button.configure(state="normal", text="验证审批")
         while not results.empty():
             scope, rows, inventory, issue, stamp, status = results.get_nowait()
-            if scope != selected:
+            if scope != (selected, sources):
                 continue  # An in-flight poll from before Apply must not replace the new scope.
             error = issue
             if error:

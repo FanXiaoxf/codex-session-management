@@ -6,8 +6,8 @@ using System.Reflection;
 using System.Security.Cryptography;
 
 [assembly: AssemblyProduct("Pulse")]
-[assembly: AssemblyTitle("Pulse · Codex 会话浮窗")]
-[assembly: AssemblyVersion("0.6.1.0")]
+[assembly: AssemblyTitle("Pulse · 会话浮窗")]
+[assembly: AssemblyVersion("0.7.0.0")]
 // The in-box csc build has no project file to opt WPF into per-monitor DPI.
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 

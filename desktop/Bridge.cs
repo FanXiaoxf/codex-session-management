@@ -10,6 +10,7 @@ using System.Windows.Threading;
 public class Row
 {
     public string id, project_key, project, title, status, evidence, source, token;
+    public string provider = "Codex";
     public long updated;
     public int group;
 }
@@ -39,6 +40,8 @@ public class Packet
     public Project[] projects;
     public Alert[] alerts;
     public string[] selected;
+    public string[] sources = new[] { "Codex" };
+    public string warning;
     public int max_days;
     public bool keep_active;
 }

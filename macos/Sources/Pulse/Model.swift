@@ -66,7 +66,8 @@ final class Model: ObservableObject {
         guard failure.isEmpty else { return }
         if case .open = command, !canAct { return }
         if case .dismiss = command, !canAct { return }
-        if case .select(_, let ticket) = command {
+        switch command {
+        case .select(_, let ticket), .sources(_, let ticket):
             pendingTicket = ticket
             picking = false
             tab = 0
@@ -74,6 +75,7 @@ final class Model: ObservableObject {
             snapshot = .empty
             alerts = []
             alertIndex = 0
+        default: break
         }
         bridge?.send(command)
     }

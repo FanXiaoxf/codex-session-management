@@ -1,4 +1,4 @@
-"""Pulse for Windows and macOS. Read-only local Codex projections."""
+"""Pulse for Windows and macOS. Read-only local session monitoring."""
 import argparse
 from collections import Counter
 from contextlib import closing
@@ -6,19 +6,19 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
-import re
 import sqlite3
 import subprocess
 import sys
 import threading
 import time
 from pulse_attention import read_questions, hook_events, hook_attention, session_file
-from pulse_projects import inventory, load_scope, recent_rows, selection_path, updated_seconds
+from pulse_projects import inventory, load_scope, project_key, recent_rows, selection_path, updated_seconds
+from pulse_sources import (DEFAULT_SOURCES, PROVIDERS, DshIndex, load_sources, readonly,
+                           save_sources, valid_id, workbuddy_sessions)
 from pulse_notices import DesktopNotices
 
-ID = re.compile(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", re.I)
 RANK = {s: i for i, s in enumerate(
-    ("待审批", "待回复", "核实审批", "失败", "权限检查", "运行中", "待核实", "本轮结束", "已中断", "未知"))}
+    ("待审批", "待回复", "待确认", "核实审批", "失败", "权限检查", "运行中", "待核实", "本轮结束", "已中断", "未知"))}
 ALLOWED = {"Codex Desktop", "codex_work_desktop", None, ""}
 END = {"completed": "本轮结束", "interrupted": "已中断", "failed": "失败"}
 
@@ -27,23 +27,18 @@ def codex_home():
     return Path(os.getenv("CODEX_HOME") or Path.home() / ".codex").resolve()
 
 
-def readonly(path):
-    # A live WAL must be visible. immutable=1 can hide current turns.
-    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=.6)
-    db.execute("PRAGMA query_only=ON")
-    db.row_factory = sqlite3.Row
-    return db
-
-
-def valid_id(value):
-    return isinstance(value, str) and ID.fullmatch(value) is not None
-
-
 def require_known(thread_id, rows):
-    if not valid_id(thread_id) or not any(r["id"] == thread_id and
-                                          r.get("openable", True) for r in rows):
-        raise ValueError("找不到这个本机桌面会话")
-    return "codex://threads/" + thread_id
+    row = next((r for r in rows if r["id"] == thread_id and r.get("openable", True)), None)
+    if row and isinstance(thread_id, str):
+        provider = row.get("provider", "Codex")
+        if provider == "Codex" and valid_id(thread_id):
+            return "codex://threads/" + thread_id
+        prefix, _, tid = thread_id.partition(":")
+        if provider == "WorkBuddy" and prefix == "workbuddy" and valid_id(tid):
+            return "workbuddy://chat/" + tid
+        if provider == "DSH" and prefix == "dsh" and valid_id(tid.removeprefix("session-")):
+            return "dsh://open"
+    raise ValueError("找不到这个本机桌面会话")
 
 
 class Signals:
@@ -188,8 +183,12 @@ def classify(live, turn, stamp, now):
 
 
 class Monitor:
-    def __init__(self, home=None, workers=False):
+    def __init__(self, home=None, workers=False, *, dsh_home=None, workbuddy_home=None):
         self.home = (Path(home) if home else codex_home()).resolve()
+        self.sources = DEFAULT_SOURCES
+        self.dsh = DshIndex(dsh_home)
+        self.workbuddy_home = workbuddy_home
+        self.warning = ""
         self.workers = workers
         self.signals = Signals()
         self.reviews = ReviewCounter(self.home)
@@ -215,9 +214,8 @@ class Monitor:
                 live = {}
         return catalog, live
 
-    def snapshot(self, selected=None):
+    def _codex_rows(self, selected, now):
         catalog, live = self._catalog()
-        now = time.time()
         rows = []
         events, hooks_notice = hook_events(self.home, now)
         hook_states = {}
@@ -233,7 +231,9 @@ class Monitor:
                 (s["id"] in catalog and s["originator"] in ALLOWED) or
                 (self.workers and s["source"] != "vscode"))]
         # Keep the picker complete, but only inspect turns and questions in scope.
-        projects, keys = inventory(sessions, catalog, now)
+        entries = [dict(id=s["id"], cwd=s["cwd"] or (catalog[s["id"]]["cwd"] if s["id"] in catalog else ""),
+                        updated_at=s["updated_at"]) for s in sessions]
+        keys = {e["id"]: project_key(e["cwd"]) for e in entries}
         if selected is not None:
             sessions = [s for s in sessions if keys[s["id"]] in selected]
         try:
@@ -304,14 +304,13 @@ class Monitor:
                                reversed(events.get((tid, turn["turn_id"]), ())) if name == kind), None)
                 if latest is not None:
                     request_ids += ((kind, latest),)
-            rows.append(dict(id=tid, project=projects[key].label, project_key=key,
+            rows.append(dict(id=tid, provider="Codex", project_key=key,
                              title=title, status=status, updated=stamp,
                              pending=pending, evidence=evidence,
                              source=source, questions=unanswered,
                              openable=not worker, request_ids=request_ids,
                              completed_at=turn["completed_at"] if turn else None,
                              turn=turn["turn_id"] if turn else None))
-        rows.sort(key=lambda r:(RANK[r["status"]], -r["updated"], r["id"]))
         # Automatic review events have no project attribution.
         try:
             self.event_log = self.reviews.poll() if selected is None else []
@@ -326,6 +325,51 @@ class Monitor:
             event = self.reviews.last[1]
             self.notice = {"started":"全局自动审查中", "completed":"全局自动审查结束",
                            "strictReviewRequired":"全局严格审查"}[event.split("/")[-1]]
+        return rows, entries
+
+    def snapshot(self, selected=None):
+        now = time.time()
+        rows, entries, notices, warnings, errors = [], [], [], [], []
+        self.event_log = []
+        for name in self.sources:
+            try:
+                if name == "Codex":
+                    codex, projects = self._codex_rows(selected, now)
+                    rows.extend(codex)
+                    entries.extend(projects)
+                    notices.append(self.notice)
+                    continue
+                if name == "DSH":
+                    extra, warning = self.dsh.read()
+                    if warning:
+                        warnings.append(warning)
+                elif name == "WorkBuddy":
+                    extra = workbuddy_sessions(self.workbuddy_home)
+                else:
+                    raise ValueError("无法识别会话来源")
+                notices.append(f"{name} {len(extra)} 条")
+                entries.extend(extra)
+                rows.extend(extra)
+            except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
+                errors.append(exc)
+                warnings.append(name + " 索引不可用")
+                if name == "Codex" and self.rpc:
+                    self.rpc.update_targets([])
+        self.warning = " · ".join(warnings)
+        if errors and len(errors) == len(self.sources):
+            raise errors[0]
+        projects, keys = inventory(entries, {}, now)
+        if selected is not None:
+            rows = [row for row in rows if keys[row["id"]] in selected]
+        for row in rows:
+            key = keys[row["id"]]
+            row["project_key"], row["project"] = key, projects[key].label
+            row.pop("cwd", None)
+            row.pop("updated_at", None)
+            if row["provider"] != "Codex" and row["status"] == "运行中" and now-row["updated"] > 1800:
+                row["status"], row["evidence"] = "待核实", "运行状态长时间未更新"
+        rows.sort(key=lambda r:(RANK[r["status"]], -r["updated"], r["id"]))
+        self.notice = " · ".join(warnings + notices)
         with self._cache_lock:
             self.projects = projects
             self._cache = tuple(rows)
@@ -338,9 +382,12 @@ class Monitor:
             # Never pass a user-supplied URL or the bridge's stdio to Launch Services.
             subprocess.run(["/usr/bin/open", uri], check=True, timeout=5,
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return "已向 macOS 请求打开会话 · " + thread_id[-6:]
-        os.startfile(uri)
-        return "已向 Windows 请求打开会话 · " + thread_id[-6:]
+        else:
+            os.startfile(uri)
+        if uri == "dsh://open":
+            return "已请求打开 DSH，请在主窗口选择会话"
+        system = "macOS" if sys.platform == "darwin" else "Windows"
+        return f"已向 {system} 请求打开会话 · " + thread_id[-6:]
 
 
 def brief(rows):
@@ -382,6 +429,7 @@ def main():
     mode.add_argument("--summary",action="store_true",help="输出脱敏统计")
     mode.add_argument("--watch",type=float,metavar="SECONDS",help="监听并打印脱敏变更")
     mode.add_argument("--open",metavar="THREAD_ID",help="只允许打开已发现的本地线程")
+    mode.add_argument("--set-sources", nargs="+", choices=PROVIDERS, help="保存要监听的会话来源")
     mode.add_argument("--probe-approval",action="store_true",help="隔离的 App Server 审批实验")
     mode.add_argument("--check-proxy",action="store_true",help="检查是否存在共享的 App Server")
     mode.add_argument("--tk", action="store_true", help="使用原版 Tk 兼容窗口")
@@ -389,6 +437,9 @@ def main():
     args=p.parse_args()
     if args.include_workers and args.watch is None:
         p.error("--include-workers 仅用于 --watch")
+    if args.set_sources:
+        print("已保存会话来源 · " + "、".join(save_sources(selection_path(), args.set_sources)))
+        return
     if sys.platform == "darwin" and args.tk:
         p.error("Tk 兼容浮窗仅支持 Windows。请去掉 --tk 启动 Mac 原生版。")
     if args.probe_approval:
@@ -418,7 +469,12 @@ def main():
         if launch():
             return
     monitor=Monitor(workers=args.include_workers)
-    if args.summary or args.watch is not None:
+    if not args.check_proxy:
+        try:
+            monitor.sources = load_sources(selection_path())
+        except (ValueError, OSError):
+            p.error("来源设置无法读取，请用 --set-sources 重新选择")
+    if args.summary or args.watch is not None or args.open:
         try:
             selected, max_days, keep_active = load_scope(selection_path())
         except (ValueError, OSError):
@@ -426,11 +482,13 @@ def main():
     if args.summary:
         print(json.dumps(brief(recent_rows(monitor.snapshot(selected), max_days, keep_active)), ensure_ascii=False))
     elif args.open:
-        monitor.snapshot()
+        rows = recent_rows(monitor.snapshot(selected), max_days, keep_active)
+        if not any(r["id"] == args.open for r in rows):
+            p.error("当前监控范围内没有这个会话")
         print(monitor.open(args.open))
     else:
         from pulse_rpc import Observer, available
-        if args.check_proxy or available(monitor.home):
+        if args.check_proxy or ("Codex" in monitor.sources and available(monitor.home)):
             monitor.rpc = Observer(monitor)
             if args.check_proxy:
                 monitor.snapshot()

@@ -74,7 +74,8 @@ class BridgeTests(unittest.TestCase):
         self.monitor.rows += [row("待审批", id=OTHER, openable=False)]
         snapshot = self.scan()
         self.assertEqual(set(snapshot), {"type", "rows", "projects", "selected", "max_days", "keep_active",
-                                         "alerts", "notice", "error"})
+                                         "alerts", "notice", "error", "sources", "warning"})
+        self.assertEqual(snapshot["sources"], ["Codex"])
         self.assertEqual(snapshot["type"], "snapshot")
         self.assertIsNone(snapshot["selected"])
         self.assertEqual(snapshot["max_days"], 0)
@@ -82,7 +83,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(snapshot["projects"][1], {"key": B, "label": "乙", "hint": "test", "count": 1})
         record, = snapshot["rows"]
         self.assertEqual(set(record), {"id", "project_key", "project", "title", "status", "updated",
-                                       "evidence", "source", "group", "token"})
+                                       "evidence", "source", "provider", "group", "token"})
         self.assertEqual(record["group"], 1)
         self.assertEqual(record["updated"], 1710000000)
         self.assertRegex(record["token"], r"^[0-9a-f]{64}$")
@@ -328,7 +329,7 @@ class BridgeTests(unittest.TestCase):
         save_selection(self.path, frozenset({A}))
         source = io.StringIO('\ufeff{"op":"refresh"}\nINVALID\n{"op":"quit"}\n{"op":"select","keys":null}\n')
         sink = io.StringIO()
-        with patch("pulse_bridge.available", return_value=True), patch("pulse_bridge.Observer") as observer:
+        with patch("pulse_rpc.available", return_value=True), patch("pulse_rpc.Observer") as observer:
             serve(self.monitor, self.path, source, sink)
             observer.return_value.start.assert_called_once()
             observer.return_value.close.assert_called_once()
@@ -365,7 +366,7 @@ class BridgeTests(unittest.TestCase):
                     finished.set()
 
         sink = Sink()
-        with patch("pulse_bridge.INTERVAL", .02), patch("pulse_bridge.available", return_value=False):
+        with patch("pulse_bridge.INTERVAL", .02), patch("pulse_rpc.available", return_value=False):
             serve(self.monitor, self.path, reader(), sink)
         self.assertTrue(finished.is_set())
         self.assertGreaterEqual(len(sink.getvalue().splitlines()), 2)

@@ -57,6 +57,13 @@ final class PulseTests: XCTestCase {
         }
     }
 
+    func testSources() throws {
+        let packet = try command(.sources(["DSH", "WorkBuddy"], ticket: "switch"))
+        XCTAssertEqual(packet["sources"] as? [String], ["DSH", "WorkBuddy"])
+        XCTAssertEqual(packet["op"] as? String, "sources")
+        XCTAssertEqual(packet["ticket"] as? String, "switch")
+    }
+
     func testProjectDraftDistinguishesAllFromCurrent() throws {
         let snap = try JSONDecoder().decode(Snapshot.self, from: Data(line.utf8))
         var draft = ProjectDraft(snapshot: snap)

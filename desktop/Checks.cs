@@ -27,9 +27,11 @@ partial class PulseWindow {
         var times=new[]{75,180,480,240,120,960};
         var rows=names.Select((s,i)=>new Row {
             id="test000"+i,token="t"+i,project_key=projects[order[i]].key,project=projects[order[i]].label,
+            provider=new[]{"Codex","DSH","WorkBuddy"}[i%3],
             title=s,status=states[i],updated=Now-times[i],group=1+i/2,source="示例",evidence="预览会话"
         }).ToArray();
-        return new Packet {type="snapshot",rows=rows,projects=projects.Take(3).ToArray(),alerts=new Alert[0],error="",notice="示例数据"};
+        return new Packet {type="snapshot",rows=rows,projects=projects.Take(3).ToArray(),alerts=new Alert[0],
+            sources=new[]{"Codex","DSH","WorkBuddy"},error="",notice="示例数据"};
     }
     static IEnumerable<T> Walk<T>(DependencyObject root) where T:DependencyObject {
         int n=VisualTreeHelper.GetChildrenCount(root);
@@ -85,6 +87,9 @@ partial class PulseWindow {
         knownAlerts.Clear();
     }
     void CheckSessionTools(Packet demo){
+        const string uuid="11111111-2222-3333-4444-555555555555";
+        Expect(ValidPin(uuid) && ValidPin("workbuddy:"+uuid) && ValidPin("dsh:session-"+uuid) &&
+            ValidPin("dsh:"+uuid) && !ValidPin("unknown:"+uuid) && !ValidPin("workbuddy:test"),"source pins");
         ClickControl("置顶会话 · 修复导出数据格式");
         Expect(content.Children[0]==sections[PinnedSection] && counts[0].Text=="6","pin above groups");
         ClickControl("搜索会话");
@@ -92,6 +97,8 @@ partial class PulseWindow {
         UpdateLayout();
         Expect(results.Length==2 && counts[1].Text=="1" && miniCount[0].Text=="2","project search");
         Save("search");
+        sessionSearch.Text="workbuddy";
+        Expect(results.Length==2 && results.All(r=>r.provider=="WorkBuddy"),"source search");
         sessionSearch.Text="导出";
         Receive(demo);
         Expect(results.Length==1 && results[0].id=="test0004","search after refresh");
@@ -104,6 +111,8 @@ partial class PulseWindow {
         Expect(pins.Count==0 && !sections.ContainsKey(PinnedSection),"unpin");
         Privacy();
         StartSearch();
+        sessionSearch.Text="workbuddy";
+        Expect(results.Length==0,"source privacy");
         sessionSearch.Text="Atlas";
         Expect(results.Length==0,"search privacy");
         EndSearch();Privacy();
@@ -224,6 +233,15 @@ partial class PulseWindow {
             await Task.Delay(210);
             ClickControl("更多选项");await Task.Delay(270);
             Save("settings");
+            ClickControl("会话来源");await Task.Delay(270);
+            Save("sources");
+            ClickControl("Codex");ClickControl("WorkBuddy");ClickControl("DSH");
+            Expect(!Walk<Button>(sheet).Single(b=>AutomationProperties.GetName(b)=="应用会话来源").IsEnabled,
+                "empty source selection");
+            ClickControl("DSH");ClickControl("WorkBuddy");ClickControl("应用会话来源");
+            Expect(operations.Last().Contains("\"sources\":[\"DSH\",\"WorkBuddy\"]"),"source selection");
+            await Task.Delay(210);
+            ClickControl("更多选项");await Task.Delay(270);
             ClickControl("后台通知");await Task.Delay(270);
             Save("notifications");
             ClickControl("标准 ·");

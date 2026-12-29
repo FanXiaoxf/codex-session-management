@@ -217,7 +217,7 @@ static NSString *resource(NSString *path) {
     else if ([op isEqualToString:@"hide"]) [self hide:nil];
     else if ([op isEqualToString:@"exit"]) [NSApplication.sharedApplication terminate:nil];
     else if ([op isEqualToString:@"refresh"] && !input) [self connect];
-    else if (input && [@[@"select", @"refresh", @"open", @"dismiss"] containsObject:op]) {
+    else if (input && [@[@"select", @"sources", @"refresh", @"open", @"dismiss"] containsObject:op]) {
         NSData *data = [NSJSONSerialization dataWithJSONObject:body options:0 error:NULL];
         NSData *end = [@"\n" dataUsingEncoding:NSUTF8StringEncoding];
         NSFileHandle *handle = input;

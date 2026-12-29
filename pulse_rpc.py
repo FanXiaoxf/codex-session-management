@@ -128,3 +128,15 @@ class Observer:
 
 def available(home):
     return os.path.exists(home / "app-server-control/app-server-control.sock")
+
+
+def sync_observer(monitor):
+    """Only observe Codex while the user has opted into it."""
+    if "Codex" not in monitor.sources:
+        if monitor.rpc:
+            monitor.rpc.update_targets([])
+            monitor.rpc.close()
+            monitor.rpc = None
+    elif not monitor.rpc and available(monitor.home):
+        monitor.rpc = Observer(monitor)
+        monitor.rpc.start()

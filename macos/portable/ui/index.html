@@ -41,6 +41,7 @@
 </section>
 <section id="menu" hidden>
   <header><h1>更多选项</h1><button class="circle" id="closeMenu" data-icon="close" title="返回"></button></header>
+  <button class="box line" id="chooseSources">会话来源<small id="sourceSummary"></small></button>
   <div class="box">
     <label class="line"><b>外观</b><select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
     <label class="line">减少动态效果<input type="checkbox" id="reduce"></label>
@@ -51,6 +52,16 @@
     <small>隐藏浮窗后仍会监听会话。点击 Mac 菜单栏中的小狗图标可以重新展开浮窗。</small>
   </div>
   <button class="box" id="exit">退出 Pulse</button>
+</section>
+<section id="sources" hidden>
+  <header><h1>会话来源</h1><button class="circle" id="closeSources" data-icon="close" title="取消"></button></header>
+  <div class="box">
+    <label class="line">Codex<input type="checkbox" value="Codex"></label>
+    <label class="line">DSH · DeepSeek Harness<input type="checkbox" value="DSH"></label>
+    <label class="line">WorkBuddy<input type="checkbox" value="WorkBuddy"></label>
+  </div>
+  <small>可多选，沿用当前项目和时间筛选。点击 DSH 会话只打开主窗口，需手动选择会话。</small>
+  <button id="applySources">应用</button>
 </section>
 <aside id="island" hidden>
   <div id="counts"></div>

@@ -5,7 +5,7 @@ extension Session {
     var symbol: String {
         switch status {
         case "待审批": return "checkmark.shield"
-        case "待回复": return "questionmark.bubble"
+        case "待回复", "待确认": return "questionmark.bubble"
         case "核实审批", "权限检查": return "shield"
         case "失败": return "exclamationmark.triangle"
         case "运行中": return "waveform"
@@ -18,7 +18,7 @@ extension Session {
     var tint: Color {
         switch status {
         case "待审批", "核实审批", "权限检查": return .orange
-        case "待回复": return .purple
+        case "待回复", "待确认": return .purple
         case "失败": return .red
         case "运行中": return .blue
         case "本轮结束": return .mint
@@ -159,7 +159,7 @@ private struct Island: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(model.privacy ? "已隐藏会话" : row.title)
                                     .font(.system(size: 15, weight: .semibold))
-                                Text(model.privacy ? row.displayStatus : "\(row.displayStatus)  ·  \(row.project)")
+                                Text("\(row.displayStatus)  ·  \(row.providerName)" + (model.privacy ? "" : "  ·  \(row.project)"))
                                     .foregroundColor(color)
                                 Label("打开会话", systemImage: "arrow.up.right").font(.callout).padding(.top, 4)
                             }

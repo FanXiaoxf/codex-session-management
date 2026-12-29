@@ -116,8 +116,8 @@ partial class PulseWindow {
         syncTitle.Width=active==null?242:188;
         syncTitle.HorizontalAlignment=HorizontalAlignment.Left;
         if(row!=null){
-            syncTitle.Text=row.status+"  ·  "+RowName(row);
-            noticeButton.ToolTip="打开会话  ·  "+RowName(row);
+            syncTitle.Text=row.status+"  ·  "+row.provider+"  ·  "+RowName(row);
+            noticeButton.ToolTip=(row.provider=="DSH"?"打开 DSH 主窗口":"打开会话")+"  ·  "+RowName(row);
             syncTitle.Foreground=B(Tone(row.status,dark));
             syncLamp.Background=B(Accent(row.status,dark));
             syncTitle.ToolTip=privacy?"查看提醒":RowName(row);
@@ -148,10 +148,11 @@ partial class PulseWindow {
         Put(card,new Border{Background=B("#21FFFFFF")},18,0,CardW-36,1);
         Put(card,Badge(row,true),17,14,37,37);
         Put(card,Text(RowName(row),15,"#FFFFFF",true),66,9,215,24);
-        var sub=Text(row.status+"   ·   "+ProjectName(row),12.5,Tone(row.status,true),true);
+        var sub=Text(row.status+"  ·  "+row.provider+"  ·  "+ProjectName(row),12.5,Tone(row.status,true),true);
         Put(card,sub,66,33,230,21);
-        Put(card,Text("打开会话",12,"#E8E8EC",true),66,58,58,24);
-        Put(card,Glyphs.Icon("right",12,"#C5C5CE"),119,64,12,12);
+        bool dsh=row.provider=="DSH";
+        Put(card,Text(dsh?"打开 DSH":"打开会话",12,"#E8E8EC",true),66,58,66,24);
+        Put(card,Glyphs.Icon("right",12,"#C5C5CE"),dsh?126:119,64,12,12);
         Put(alertSlot,Tap(card,RowName(row),()=>Activate(row),18),0,0,CardW,CardH-MiniH);
         var close=Box("#16FFFFFF",13,Glyphs.Icon("close",13,"#CDCED4"));
         Put(alertSlot,Tap(close,"关闭这条提醒",()=>Activate(row,"dismiss"),14),282,10,26,26);

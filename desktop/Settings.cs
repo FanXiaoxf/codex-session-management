@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -74,6 +75,8 @@ partial class PulseWindow {
         var items=OptionPage("选项");
         sheet.Tag=(Action)Settings;
         var group=OptionGroup(items);
+        Option(group,"window","会话来源",packet.sources.Length==1?packet.sources[0]:
+            "已启用 "+packet.sources.Length+" 个",SourceOptions).IsEnabled=loaded;
         Option(group,"tray","后台运行","隐藏到系统托盘",RunInBackground);
         Option(group,"moon","勿扰模式",QuietLabel,QuietOptions);
         Option(group,"bell","后台通知",noticeNames[(int)notices],NotificationOptions);
@@ -85,10 +88,68 @@ partial class PulseWindow {
         group=OptionGroup(items);
         Option(group,"adjust","外观与位置",opacityPercent+"%  ·  "+sizeLabels[Array.IndexOf(sizeChoices,capsulePercent)]+"胶囊",AppearanceOptions);
         Option(group,privacy?"hidden":"eye","隐藏项目和会话名",null,()=>{privacy=!privacy;RefreshOptions(Settings,true);},privacy);
-        Option(group,"beaker","验证审批","隔离实验",()=>{DismissSheets();Send(new{op="lab"});})
-            .ToolTip="隔离实验只使用本机模拟模型。「核实审批」仍需到 Codex 核实。";
+        if(packet.sources.Contains("Codex"))
+            Option(group,"beaker","验证审批","隔离实验",()=>{DismissSheets();Send(new{op="lab"});})
+                .ToolTip="隔离实验只使用本机模拟模型。「核实审批」仍需到 Codex 核实。";
         Option(group,"quit","退出 Pulse",null,QuitPulse);
-        AddHint(items,"Pulse  0.6.1    ·    "+packet.notice);
+        AddHint(items,"Pulse  "+typeof(PulseWindow).Assembly.GetName().Version.ToString(3)+"    ·    "+packet.notice);
+    }
+    void SourceOptions(){
+        var items=OptionPage("会话来源",Settings);
+        var names=new[]{"Codex","DSH","WorkBuddy"};
+        var hints=new[]{"桌面会话、审批与提问，可直接打开会话",
+            "DeepSeek Harness · 点击会话唤起主窗口",
+            "本机任务和状态，可直接打开会话"};
+        var draft=new HashSet<string>(packet.sources);
+        var group=OptionGroup(items);
+        var marks=new List<Action>();
+        Action render=null;
+        for(int i=0;i<names.Length;i++){
+            string name=names[i];
+            var row=new Grid{Height=68};
+            if(i>0)Put(row,Box(Line,0),16,0,W-64,1);
+            Put(row,Text(name,15,Ink,true),16,8,190,24);
+            if(packet.sources.Contains(name)){
+                var count=Text("当前 "+packet.rows.Count(r=>r.provider==name)+" 条",12,Sub);
+                count.TextAlignment=TextAlignment.Right;
+                Put(row,count,225,8,119,24);
+            }
+            Put(row,Text(hints[i],12,Sub),16,33,W-106,24);
+            var ring=Box(Surface,6);
+            ring.BorderBrush=B(Quiet); ring.BorderThickness=new Thickness(1);
+            var check=Box("#0878EB",6,Glyphs.Icon("check",14,"#FFFFFF"));
+            Put(row,ring,361,24,20,20); Put(row,check,361,24,20,20);
+            var button=Tap(row,name,()=>{
+                if(!draft.Add(name))draft.Remove(name);
+                render();
+            },12);
+            marks.Add(()=>{
+                bool chosen=draft.Contains(name);
+                check.Visibility=chosen?Visibility.Visible:Visibility.Hidden;
+                AutomationProperties.SetItemStatus(button,chosen?"已选中":"未选中");
+            });
+            group.Children.Add(button);
+        }
+        AddHint(items,"可多选。只读取勾选来源的本机索引，沿用当前项目和时间筛选。");
+        var label=Text("应用",14,"#FFFFFF",true);
+        label.TextAlignment=TextAlignment.Center;
+        var apply=Tap(label,"应用会话来源",()=>{
+            Send(new { op="sources", sources=names.Where(draft.Contains).ToArray() });
+            DismissSheets();
+            Filter(0);
+        },12);
+        var action=Box("#0878EB",12,apply);
+        action.Height=42;
+        action.Margin=new Thickness(0,8,0,0);
+        items.Children.Add(action);
+        render=()=>{
+            foreach(Action mark in marks)mark();
+            apply.IsEnabled=draft.Count>0;
+            label.Text=apply.IsEnabled?"应用":"请至少选择一个来源";
+            action.Opacity=apply.IsEnabled?1:.45;
+        };
+        render();
+        if(!String.IsNullOrEmpty(packet.warning))AddHint(items,packet.warning);
     }
     void ChoicePage(string title,string[] names,string[] hints,int current,Action<int> choose,string note){
         var items=OptionPage(title,Settings);
@@ -108,7 +169,7 @@ partial class PulseWindow {
         AddHint(items,note);
     }
     void NotificationOptions(){
-        ChoicePage("后台通知",noticeNames,new[]{"只通知待审批和待回复","另含核实审批、失败、完成和中断","只更新托盘数量，不发系统通知"},
+        ChoicePage("后台通知",noticeNames,new[]{"只通知待审批、待回复和待确认","另含核实审批、失败、完成和中断","只更新托盘数量，不发系统通知"},
             (int)notices,index=>{notices=(NoticeMode)index;Settings();SaveLook();},
             "仅在隐藏到系统托盘时生效。通知只显示状态和数量，单击可恢复面板。Windows 的通知设置可能会阻止弹窗。");
     }

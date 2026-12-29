@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 from macos.build import BACKEND, IDENTIFIER
 
 BUILD = ROOT / "build"
-RELEASE = "Pulse-0.6.1-macOS-Universal.zip"
+RELEASE = "Pulse-0.7.0-macOS-Universal.zip"
 RUNTIMES = {a: BUILD / "mac-python" / f"cpython-3.12.13-macos-{a}-none" for a in ARCHES}
 BINARY = "Contents/MacOS/Pulse"
 WORKER = "Contents/Helpers/PulseMonitor"
@@ -62,7 +62,7 @@ def assemble(temp):
         out.chmod(0o755)
     info = dict(CFBundleIdentifier=IDENTIFIER, CFBundleName="Pulse", CFBundleDisplayName="Pulse",
                 CFBundleExecutable="Pulse", CFBundlePackageType="APPL", CFBundleIconFile="Pulse.icns",
-                CFBundleShortVersionString="0.6.1", CFBundleVersion="2", LSMinimumSystemVersion="13.0",
+                CFBundleShortVersionString="0.7.0", CFBundleVersion="3", LSMinimumSystemVersion="13.0",
                 LSUIElement=True, NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 CFBundleDevelopmentRegion="zh-Hans")
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))

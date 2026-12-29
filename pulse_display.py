@@ -5,7 +5,7 @@ BLUE = "#1665cf"
 
 def group(row):
     """Return the common tab number, or 0 for rows only shown in All."""
-    if row.get("pending") or row["status"] in ("待审批", "待回复", "失败"):
+    if row.get("pending") or row["status"] in ("待审批", "待回复", "待确认", "失败"):
         return 1
     if row["status"] in ("运行中", "权限检查"):
         return 2

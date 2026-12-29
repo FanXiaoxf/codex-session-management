@@ -2,7 +2,7 @@
 import time
 
 
-PRIORITY = {"待审批": 0, "待回复": 1, "核实审批": 2,
+PRIORITY = {"待审批": 0, "待回复": 1, "待确认": 1, "核实审批": 2,
             "失败": 3, "本轮结束": 4, "已中断": 4}
 TERMINAL = {"本轮结束", "失败", "已中断"}
 
@@ -43,6 +43,13 @@ class AlertQueue:
                 if row["project_key"] not in selected:
                     self.dismiss(tid)
                     del self._previous[tid]
+
+    def restrict_sources(self, sources):
+        self._since = None
+        for tid, row in list(self._previous.items()):
+            if row.get("provider", "Codex") not in sources:
+                self.dismiss(tid)
+                del self._previous[tid]
 
     def _changed(self, row, last):
         status = row["status"]

@@ -90,7 +90,10 @@ label {cursor:pointer}
 #projects .line {height:47px; position:relative; padding:0 14px}
 #projects .line+.line:before {left:43px}
 .project {flex:1}
-#apply {background:#0875ee; color:white; min-width:83px; height:36px; border-radius:18px}
+#apply,#applySources {background:#0875ee; color:white; min-width:83px; height:36px; border-radius:18px}
+#menu,#sources {overflow-y:auto}
+#sources .line {min-height:48px}
+#sources small {color:var(--muted); line-height:1.6; padding:0 10px}
 #menu .line {min-height:46px; width:100%}
 #menu .box small {display:block; line-height:1.65; padding-bottom:9px}
 #exit {height:46px}

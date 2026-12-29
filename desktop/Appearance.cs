@@ -16,6 +16,11 @@ partial class PulseWindow {
     static string LookFile {
         get { return Path.Combine(DataFolder,"appearance.txt"); }
     }
+    static bool ValidPin(string key){
+        Guid id;
+        string prefix=new[]{"dsh:session-","dsh:","workbuddy:"}.FirstOrDefault(p=>key.StartsWith(p,StringComparison.Ordinal))??"";
+        return Guid.TryParseExact(key.Substring(prefix.Length),"D",out id);
+    }
     void LoadLook() {
         if (!String.IsNullOrEmpty(mode))return;
         try {
@@ -39,9 +44,8 @@ partial class PulseWindow {
                 if(pair[0]=="hotkey" && ValidShortcut(value))shortcut=(int)value;
             }
             foreach(string line in choices.Where(s=>s.StartsWith("pin:"))){
-                Guid id;
-                if(Guid.TryParseExact(line.Substring(4),"D",out id) && !pins.Contains(id.ToString()))
-                    pins.Add(id.ToString());
+                string key=line.Substring(4);
+                if(ValidPin(key) && !pins.Contains(key))pins.Add(key);
             }
             reduced=reduced || Array.IndexOf(choices,"reduce")>=0;
         } catch(IOException){} catch(UnauthorizedAccessException){}

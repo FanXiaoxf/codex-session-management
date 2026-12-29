@@ -67,7 +67,7 @@ function applyLook() {
   $("reduce").checked=prefs.reduce;
   $("private").replaceChildren(icon(prefs.privacy?"hidden":"eye"));
   $("private").title=prefs.privacy?"显示名称 ⌘I":"隐藏名称 ⌘I";
-  $("query").placeholder=prefs.privacy?"搜索会话编号":"搜索会话或项目";
+  $("query").placeholder=prefs.privacy?"搜索会话编号":"搜索会话、项目或来源";
   $("private").setAttribute("aria-label",$("private").title);
 }
 systemDark.addEventListener("change",applyLook);
@@ -89,6 +89,7 @@ function receive64(encoded) {
       if (!pending.failed) page="panel";
       pending=null;
       if (page==="picker") updatePicker();
+      if (page==="sources") updateSources();
     }
   }
   render();
@@ -97,6 +98,7 @@ function disconnected() {
   state.error="监听已断开，点刷新重新连接";
   pending=null;
   if (page==="picker") updatePicker();
+  if (page==="sources") updateSources();
   render();
 }
 function show(which) { page=which; render(); }
@@ -118,7 +120,7 @@ function act(op,row) { send(op,{id:row.id,token:row.token}); }
 function rowView(r,pinned) {
   const style = ({
     "待审批":["shield","orange"],"核实审批":["shield","orange"],"权限检查":["shield","orange"],
-    "待回复":["reply","purple"],"运行中":["running","blue"],"本轮结束":["done","green"],
+    "待回复":["reply","purple"],"待确认":["reply","purple"],"运行中":["running","blue"],"本轮结束":["done","green"],
     "失败":["stop","red"],"已中断":["stop","gray"]
   })[r.status] || ["wave","gray"];
   const row = el("div","row");
@@ -126,8 +128,8 @@ function rowView(r,pinned) {
   const badge = el("i","badge "+style.join(" "));
   badge.append(icon(style[0]));
   const text = el("div","description");
-  text.append(el("span","",title(r)),el("small","",[prefs.privacy?"":r.project,ago(r.updated)].filter(Boolean).join("  ·  ")));
-  open.append(badge,text,el("span",style[1],r.status==="本轮结束"?"已完成":r.status));
+  text.append(el("span","",title(r)),el("small","",[r.provider,prefs.privacy?"":r.project,ago(r.updated)].filter(Boolean).join("  ·  ")));
+  open.append(badge,text,el("span",style[1],r.status==="本轮结束"&&r.provider!=="DSH"?"已完成":r.status));
   row.append(open,button(pinned?"取消置顶":"置顶",()=>{
     prefs.pins=pinned?prefs.pins.filter(id=>id!==r.id):[r.id,...prefs.pins].slice(0,500);
     save(); render();
@@ -140,7 +142,7 @@ function empty(target,text) {
   target.append(block);
 }
 function renderList() {
-  const rows=state.rows.filter(r=>!search || [title(r),prefs.privacy?"":r.project].join(" ").toLowerCase().includes(search));
+  const rows=state.rows.filter(r=>!search || [title(r),prefs.privacy?"":r.project+" "+r.provider].join(" ").toLowerCase().includes(search));
   $("tabs").replaceChildren(...labels.map((label,n)=>{
     const b=button(label,()=>switchTab(n),n===tab?"active":"");
     b.append(label,el("small","",count(rows,n)));
@@ -160,7 +162,7 @@ function renderList() {
     list.append(box);
   }
   if (!list.childElementCount) empty(list,!loaded&&!state.error?"正在读取本机会话":
-    !state.projects.length && !search?"请先打开 Codex 桌面版并创建会话":tab===1&&!search?"暂无待处理事项":"暂无匹配的会话");
+    !state.projects.length && !search?"暂无会话，可在「…」中选择会话来源":tab===1&&!search?"暂无待处理事项":"暂无匹配的会话");
   list.scrollTop=scroll;
 }
 function renderIsland(alerts) {
@@ -179,7 +181,7 @@ function renderIsland(alerts) {
     currentAlert=alert.token;
     const row=state.rows.find(r=>r.token===alert.token);
     $("alertBody").replaceChildren(el("b","",row.status+" · "+title(row)),
-        el("small","",prefs.privacy?"查看会话":row.project));
+        el("small","",prefs.privacy?row.provider:row.provider+" · "+row.project));
     $("alertBody").onclick=()=>act("open",alert);
     $("dismiss").onclick=()=>act("dismiss",alert);
     $("next").hidden=alerts.length<2;
@@ -191,15 +193,17 @@ function render() {
   const mode=prefs.folded?(alerts.length?"card":"mini"):"panel";
   if (layout!==mode) { layout=mode; send("layout",{value:mode}); }
   document.body.classList.toggle("compact",prefs.folded);
-  for (const id of ["panel","picker","menu","island"]) $(id).hidden=(prefs.folded?"island":page)!==id;
+  for (const id of ["panel","picker","menu","sources","island"]) $(id).hidden=(prefs.folded?"island":page)!==id;
   const tip=state.error||"Pulse · 待处理 "+count(state.rows,1)+" · 运行中 "+count(state.rows,2);
   if (tip!==lastTip) { send("tooltip",{value:tip}); lastTip=tip; }
   const key=JSON.stringify([state.rows,state.projects.length,state.selected,state.error,state.max_days,tab,search,prefs.privacy,prefs.pins,loaded,Math.floor(Date.now()/60000)]);
   if (prefs.folded) {renderIsland(alerts); return;}
   if (key!==lastRender) {lastRender=key; renderList();}
   $("scopeLabel").textContent=(state.selected?"已选 "+state.selected.length+" 项":"全部项目")+(state.max_days?" · "+state.max_days+" 天":"");
-  $("status").textContent=state.error||(!loaded?"正在连接…":(prefs.quiet?"勿扰中":"监听中")+"  ·  "+(state.selected||state.projects).length+" 个项目");
-  $("status").classList.toggle("offline",!!state.error||!loaded);
+  $("chooseSources").disabled=!loaded||!!pending;
+  $("sourceSummary").textContent=(state.sources||[]).join(" · ");
+  $("status").textContent=state.error||state.warning||(!loaded?"正在连接…":(prefs.quiet?"勿扰中":"监听中")+"  ·  "+(state.selected||state.projects).length+" 个项目");
+  $("status").classList.toggle("offline",!!state.error||!!state.warning||!loaded);
   $("status").title=state.notice||"";
 }
 function startSearch() {
@@ -280,6 +284,25 @@ $("apply").onclick=()=>{
   updatePicker();
 };
 $("scope").onclick=pick;
+const sourceChecks=[...document.querySelectorAll("#sources input")];
+function updateSources() {
+  const valid=sourceChecks.some(box=>box.checked);
+  $("applySources").disabled=!valid||!!pending;
+  $("applySources").textContent=pending?"保存中…":valid?"应用":"请至少选择一个来源";
+}
+$("chooseSources").onclick=()=>{
+  for (const box of sourceChecks) box.checked=state.sources.includes(box.value);
+  updateSources();
+  show("sources");
+};
+for (const box of sourceChecks) box.onchange=updateSources;
+$("closeSources").onclick=()=>show("menu");
+$("applySources").onclick=()=>{
+  pending={ticket:String(Date.now())};
+  send("sources",{sources:sourceChecks.filter(box=>box.checked).map(box=>box.value),ticket:pending.ticket});
+  tab=0;
+  updateSources();
+};
 $("more").onclick=()=>show("menu");
 $("closePicker").onclick=$("closeMenu").onclick=()=>show("panel");
 $("query").oninput=()=>{search=$("query").value.trim().toLowerCase();render();};

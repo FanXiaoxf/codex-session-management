@@ -49,7 +49,7 @@ partial class PulseWindow {
     static string Glyph(string state) {
         switch(state){
             case "待审批": case "核实审批":return "shield";
-            case "待回复":return "question";
+            case "待回复":case "待确认":return "question";
             case "运行中": case "权限检查":return "running";
             case "本轮结束":return "done";
             case "已中断":return "stop";
@@ -237,13 +237,13 @@ partial class PulseWindow {
         rangeTitle.Visibility=packet.max_days>0?Visibility.Visible:Visibility.Collapsed;
         rangeTitle.Text="近 "+packet.max_days+" 天";
         rangeTitle.ToolTip=packet.keep_active?"待处理和运行中不受时间限制":"按最后更新时间筛选";
-        var error=packet.error as string;
+        var error=String.IsNullOrEmpty(packet.error as string)?packet.warning:packet.error as string;
         syncLamp.Background=B(!String.IsNullOrEmpty(error)?"#EF8E26":loaded?"#29B580":Quiet);
         syncTitle.Text=!loaded?"正在连接…":!String.IsNullOrEmpty(error)?error:
             Muted?QuietLabel+"   ·   监听中":
             "监听中   ·   "+(packet.selected==null?packet.projects.Length:packet.selected.Length)+" 个项目";
         if(Muted && String.IsNullOrEmpty(error))syncLamp.Background=B(dark?"#B5A5FF":"#8666DB");
-        syncTitle.ToolTip=packet.notice;
+        syncTitle.ToolTip=String.IsNullOrEmpty(error)?packet.notice:error;
         results=SearchRows();
         for(int i=0;i<4;i++){
             var total=results.Count(x=>i==0 || x.group==i);
@@ -279,7 +279,7 @@ partial class PulseWindow {
                 sections[grouped.Key]=card=Box(Paper,17,new StackPanel());
             }
             var key=grouped.Select((r,i)=>new {r.token, first=i==0, title=RowName(r), project=ProjectName(r),
-                r.evidence, r.source, age=Age(r.updated)}).ToArray();
+                r.evidence, r.source, r.provider, age=Age(r.updated)}).ToArray();
             var old=card.Tag as object[];
             if(old==null || !old.SequenceEqual(key)){
                 var group=(StackPanel)card.Child;
@@ -324,7 +324,7 @@ partial class PulseWindow {
             if(searching)message="没有匹配的会话，试试其他关键词";
             else if(packet.max_days>0)message="近 "+packet.max_days+" 天"+message;
             else if(selectedTab==0 && packet.selected==null && packet.projects.Length==0)
-                message="请先打开 Codex 桌面版并创建会话";
+                message="暂无会话，可在「…」中选择会话来源";
             var title=Text(!loaded?"正在读取本机会话":message,14,Sub,true);
             title.HorizontalAlignment=HorizontalAlignment.Center;title.Margin=new Thickness(0,12,0,0);
             empty.Children.Add(title);content.Children.Add(empty);
@@ -337,13 +337,15 @@ partial class PulseWindow {
         if(!first)line.Children.Add(new Border{Height=1,Margin=new Thickness(64,0,15,0),
             VerticalAlignment=VerticalAlignment.Top,Background=B(Line)});
         Put(line,Badge(r,dark),14,15,37,37);
-        string title=RowName(r), subtitle=ProjectName(r)+"   ·   "+Age(r.updated);
-        string status=r.status=="本轮结束"?"已完成":r.status=="运行中"?"运行中":r.status;
+        string title=RowName(r), subtitle=r.provider+"  ·  "+ProjectName(r)+"  ·  "+Age(r.updated);
+        string status=r.status=="本轮结束" && r.provider!="DSH"?"已完成":r.status;
         double right=status.Length>=4?108:96;
         Put(line,Text(title,14.5,Ink,true),64,10,W-32-64-right,24);
         Put(line,Text(subtitle,12.5,Sub),64,35,W-32-64-right,22);
         var label=Text(status,12.5,Tone(r.status,dark),true); label.TextAlignment=TextAlignment.Right;
         Put(line,label,W-32-right,0,right-43,68);
-        return WithPin(line,r,privacy?title:title+"\n"+subtitle+"\n"+r.source+" · "+r.evidence);
+        string hint=privacy?title:title+"\n"+subtitle+"\n"+r.source+" · "+r.evidence;
+        if(r.provider=="DSH")hint+="\n点击打开 DSH 主窗口，需手动选择会话";
+        return WithPin(line,r,hint);
     }
 }

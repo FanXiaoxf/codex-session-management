@@ -161,7 +161,10 @@ partial class PulseWindow : Window
         Point? start=null;
         MouseButtonEventHandler begin=(s,e)=>{
             if(e.Handled || e.ButtonState!=MouseButtonState.Pressed)return;
-            start=e.GetPosition(shell);
+            // Measure movement in the stationary window even if the shell is
+            // finishing an animation. Keep the grab point local to the shell.
+            start=e.GetPosition(this);
+            dragGrab=e.GetPosition(shell);
             if(!childButtons){area.CaptureMouse();e.Handled=true;}
         };
         // The capsule buttons own a normal click. Cancel their capture only on drag.
@@ -169,8 +172,7 @@ partial class PulseWindow : Window
         else area.MouseLeftButtonDown+=begin;
         area.PreviewMouseMove+=(s,e)=>{
             if(!start.HasValue || e.LeftButton!=MouseButtonState.Pressed ||
-               (e.GetPosition(shell)-start.Value).Length<4)return;
-            dragGrab=start.Value;
+               (e.GetPosition(this)-start.Value).Length<4)return;
             start=null;
             if(!CaptureMouse())return;
             dragging=true;
@@ -219,7 +221,7 @@ partial class PulseWindow : Window
         pythonPath=python;
         LoadLook();
         if(mode=="" || mode=="--check-live")SetupClosing();
-        Title="Pulse · Codex 会话 "+typeof(PulseWindow).Assembly.GetName().Version.ToString(3);
+        Title="Pulse · 会话浮窗 "+typeof(PulseWindow).Assembly.GetName().Version.ToString(3);
         WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;
         AllowsTransparency=true; Background=Brushes.Transparent;
         Opacity=opacityPercent/100.0;

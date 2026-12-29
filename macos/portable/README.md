@@ -1,6 +1,6 @@
 # Mac 通用预览包
 
-分发文件为 [Pulse-0.6.1-macOS-Universal.zip](../../dist/Pulse-0.6.1-macOS-Universal.zip)。[使用说明](使用说明.txt)随包附带。此目录是便携版的构建入口，和 SwiftUI 版本共用 Python 后端、数据协议与项目筛选设置。
+分发文件为 [Pulse-0.7.0-macOS-Universal.zip](../../dist/Pulse-0.7.0-macOS-Universal.zip)。[使用说明](使用说明.txt)随包附带。此目录是便携版的构建入口，和 SwiftUI 版本共用 Python 后端、数据协议、会话来源与项目筛选设置。
 
 ## 在 Windows 上构建
 

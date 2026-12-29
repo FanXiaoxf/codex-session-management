@@ -168,10 +168,14 @@ def save_selection(path, selection, max_days=0, keep_active=False):
         raise ValueError("会话时间设置无效")
     if keep_active:
         settings["keep_active"] = True
+    save_json(path, settings)
+
+
+def save_json(path, settings):
     data = json.dumps(settings, indent=2)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
-                                      prefix="projects-", suffix=".tmp", delete=False)
+                                      prefix=path.stem + "-", suffix=".tmp", delete=False)
     try:
         with tmp:
             tmp.write(data)

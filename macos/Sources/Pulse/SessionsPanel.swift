@@ -74,7 +74,7 @@ struct SessionsPanel: View {
                     .font(.system(size: 28))
                 if !model.problem.isEmpty {
                     Text(model.problem)
-                    Text(data.selected == [] ? "点击右上角重新选择项目。" : "请检查 Codex 桌面端和本机会话目录。")
+                    Text(data.selected == [] ? "点击右上角重新选择项目。" : "请在「…」检查会话来源和本机索引。")
                         .font(.callout)
                 } else {
                     Text(data.rows.isEmpty ? data.notice : "暂无「\(tabs[model.tab])」会话")
@@ -92,7 +92,7 @@ struct SessionsPanel: View {
                                 SessionCell(row: row, privacy: model.privacy, now: context.date)
                             }
                             .disabled(!model.canAct)
-                            .help("\(row.source) · \(row.evidence)")
+                            .help(row.providerName == "DSH" ? "点击打开 DSH 主窗口" : "\(row.source) · \(row.evidence)")
                             if row.id != rows.last?.id { Divider().padding(.leading, 64) }
                         }
                     }
@@ -106,6 +106,17 @@ struct SessionsPanel: View {
 
     private var options: some View {
         Menu {
+            Menu("会话来源") {
+                let selected = model.snapshot.sources ?? ["Codex"]
+                ForEach(["Codex", "DSH", "WorkBuddy"], id: \.self) { name in
+                    Toggle(name, isOn: Binding(get: { selected.contains(name) }, set: { enabled in
+                        let names = enabled ? selected + [name] : selected.filter { $0 != name }
+                        if !names.isEmpty { model.send(.sources(names, ticket: UUID().uuidString)) }
+                    }))
+                    .disabled(selected == [name])
+                }
+            }.disabled(model.snapshot == .empty || !model.failure.isEmpty)
+            Divider()
             Picker("外观", selection: $theme) {
                 Text("跟随系统").tag("system")
                 Text("浅色").tag("light")
@@ -174,7 +185,7 @@ private struct SessionCell: View {
             Badge(session: row)
             VStack(alignment: .leading, spacing: 5) {
                 Text(privacy ? "已隐藏会话" : row.title).font(.system(size: 15, weight: .semibold))
-                Text(privacy ? row.age(at: now) : "\(row.project)  ·  \(row.age(at: now))")
+                Text("\(row.providerName)  ·  " + (privacy ? row.age(at: now) : "\(row.project)  ·  \(row.age(at: now))"))
                     .foregroundColor(.secondary).font(.callout)
             }
             .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)

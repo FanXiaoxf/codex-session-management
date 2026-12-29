@@ -13,7 +13,8 @@ from pulse import Monitor
 from pulse_alerts import AlertQueue, event_key
 from pulse_display import group as _group, run_lab as _run_lab
 from pulse_projects import days_needed, load_scope, matches_time, save_selection, selection_path, updated_seconds
-from pulse_rpc import Observer, available
+from pulse_rpc import sync_observer
+from pulse_sources import load_sources, save_sources
 
 
 INTERVAL = 1.5
@@ -28,7 +29,7 @@ def _token(row):
 
 def _public_row(row):
     # request_ids and turn identify an event locally. Neither leaves this process.
-    return dict({name: row[name] for name in ROW_FIELDS}, updated=row.get("updated"),
+    return dict({name: row[name] for name in ROW_FIELDS}, provider=row.get("provider", "Codex"), updated=row.get("updated"),
                 group=_group(row), token=_token(row))
 
 
@@ -71,6 +72,11 @@ class Bridge:
         self.error = ""
         self.lab_thread = None
         self.inbox = queue.Queue()
+        self.manage_observer = False
+        try:
+            self.monitor.sources = load_sources(preferences)
+        except (OSError, ValueError):
+            self.monitor.sources = ()
         try:
             self.selected, self.max_days, self.keep_active = load_scope(preferences)
         except (OSError, ValueError):
@@ -79,7 +85,8 @@ class Bridge:
             self.keep_active = False
 
     def _in_scope(self, row, now):
-        return ((self.selected is None or row["project_key"] in self.selected)
+        return (row.get("provider", "Codex") in self.monitor.sources
+                and (self.selected is None or row["project_key"] in self.selected)
                 and matches_time(row, self.max_days, self.keep_active, now))
 
     def _restrict_cached_rows(self):
@@ -87,6 +94,9 @@ class Bridge:
         self.rows = {tid: row for tid, row in self.rows.items() if self._in_scope(row, now)}
 
     def refresh(self):
+        if not self.monitor.sources:
+            self.error = "来源设置无法读取，请重新选择会话来源"
+            return
         try:
             rows = self.monitor.snapshot(self.selected)
             now = time.time()
@@ -101,7 +111,9 @@ class Bridge:
             self.error = "项目设置无法读取，请重新选择项目" if self.selected == frozenset() else ""
         except Exception as exc:
             # Avoid disclosing local paths or exception payloads over the pipe.
-            if (getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_CANTOPEN
+            if getattr(self.monitor, "warning", "") and self.monitor.sources != ("Codex",):
+                self.error = self.monitor.warning
+            elif (getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_CANTOPEN
                     and not self.rows):
                 self.error = "无法打开本机会话库"
             else:
@@ -121,6 +133,7 @@ class Bridge:
             if row and row["token"] == _token(event):
                 alerts.append({"id": row["id"], "token": row["token"]})
         return dict(type="snapshot", rows=rows, projects=self.projects, max_days=self.max_days,
+                    sources=list(self.monitor.sources), warning=getattr(self.monitor, "warning", ""),
                     keep_active=self.keep_active,
                     selected=None if self.selected is None else sorted(self.selected),
                     alerts=alerts, notice=self.notice, error=self.error)
@@ -145,6 +158,18 @@ class Bridge:
         return op == "open" or any(item["id"] == tid and _token(item) == token
                                    for item in self.alerts.items)
 
+    def _sources(self, values):
+        sources = save_sources(self.preferences, values)
+        if sources == self.monitor.sources:
+            return
+        self.monitor.sources = sources
+        self.alerts.restrict_sources(sources)
+        self._restrict_cached_rows()
+        self.projects = []
+        self.notice = ""
+        if self.manage_observer:
+            sync_observer(self.monitor)
+
     def _activate(self, op, tid, token):
         # Compare both the displayed snapshot and a fresh sample. A mouse click
         # must never consume a replacement request from the same conversation.
@@ -155,10 +180,13 @@ class Bridge:
         if op == "dismiss":
             self.alerts.dismiss(tid)
         else:
+            name = self.rows[tid]["provider"]
             try:
                 self.monitor.open(tid)
             except Exception:
-                return _message("打开会话失败，请检查 Codex 后重试")
+                return _message(f"打开失败，请检查 {name} 客户端后重试")
+            if name == "DSH":
+                return _message("已请求打开 DSH，请在主窗口选择会话", False)
             self.alerts.opened(tid)
 
     def command(self, cmd):
@@ -167,7 +195,12 @@ class Bridge:
         if op in ("open", "dismiss"):
             return self._activate(op, cmd.get("id"), cmd.get("token"))
         message = None
-        if op == "select":
+        if op == "sources":
+            try:
+                self._sources(cmd.get("sources"))
+            except (ValueError, TypeError, OSError):
+                message = _message("来源未保存，请至少选择一个有效来源并检查目录权限")
+        elif op == "select":
             try:
                 self._select(cmd["keys"], cmd.get("max_days", self.max_days),
                              cmd.get("keep_active", self.keep_active))
@@ -226,12 +259,9 @@ def serve(monitor, preferences, source, sink):
             raise BrokenPipeError from exc
 
     bridge = Bridge(monitor, preferences)
-    observer = None
+    bridge.manage_observer = True
     try:
-        if available(monitor.home):
-            observer = Observer(monitor)
-            monitor.rpc = observer
-            observer.start()
+        sync_observer(monitor)
         threading.Thread(target=_read_commands, args=(source, bridge.inbox), daemon=True).start()
         bridge.refresh()
         emit(bridge.snapshot())
@@ -253,13 +283,13 @@ def serve(monitor, preferences, source, sink):
             # Let clients distinguish a selection result (including a failed
             # save) from a periodic snapshot already in the pipe.
             ticket = cmd.get("ticket")
-            if cmd.get("op") == "select" and isinstance(ticket, str) and 0 < len(ticket) <= 64:
+            if cmd.get("op") in ("select", "sources") and isinstance(ticket, str) and 0 < len(ticket) <= 64:
                 snapshot["ticket"] = ticket
             emit(snapshot)
             deadline = time.monotonic() + INTERVAL
     finally:
-        if observer:
-            observer.close()
+        if monitor.rpc:
+            monitor.rpc.close()
 
 
 def main():

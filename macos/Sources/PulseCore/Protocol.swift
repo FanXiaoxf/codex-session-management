@@ -7,12 +7,14 @@ package struct EventID: Hashable, Decodable {
 
 package struct Session: Identifiable, Equatable, Decodable {
     package let id, token, project, title, status, evidence, source: String
+    package let provider: String?
+    package var providerName: String { provider ?? "Codex" }
     package let project_key: String
     package let updated: Int64
     package let group: Int
 
     package var event: EventID { EventID(id: id, token: token) }
-    package var displayStatus: String { status == "本轮结束" ? "已完成" : status }
+    package var displayStatus: String { status == "本轮结束" && providerName != "DSH" ? "已完成" : status }
 
     package func age(at now: Date = Date()) -> String {
         let seconds = max(0, now.timeIntervalSince1970 - Double(updated))
@@ -34,11 +36,12 @@ package struct Snapshot: Equatable, Decodable {
     package let rows: [Session]
     package let projects: [Project]
     package let selected: [String]?
+    package let sources: [String]?
     package let alerts: [EventID]
     package let notice, error: String
     package let ticket: String?
 
-    package static let empty = Snapshot(rows: [], projects: [], selected: nil,
+    package static let empty = Snapshot(rows: [], projects: [], selected: nil, sources: nil,
                                         alerts: [], notice: "正在连接…", error: "", ticket: nil)
 
     package func rows(in group: Int) -> [Session] {
@@ -80,14 +83,19 @@ package enum Packet: Decodable {
 
 package enum Command: Encodable {
     case refresh, quit, select(Set<String>?, ticket: String), open(EventID), dismiss(EventID)
+    case sources([String], ticket: String)
 
-    private enum Key: CodingKey { case op, keys, id, token, ticket }
+    private enum Key: CodingKey { case op, keys, id, token, ticket, sources }
 
     package func encode(to encoder: Encoder) throws {
         var fields = encoder.container(keyedBy: Key.self)
         switch self {
         case .refresh: try fields.encode("refresh", forKey: .op)
         case .quit: try fields.encode("quit", forKey: .op)
+        case .sources(let names, let ticket):
+            try fields.encode("sources", forKey: .op)
+            try fields.encode(names, forKey: .sources)
+            try fields.encode(ticket, forKey: .ticket)
         case .select(let keys, let ticket):
             try fields.encode("select", forKey: .op)
             try fields.encode(ticket, forKey: .ticket)

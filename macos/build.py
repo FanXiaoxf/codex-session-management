@@ -13,7 +13,7 @@ PACKAGE = Path(__file__).resolve().parent
 ROOT = PACKAGE.parent
 IDENTIFIER = "local.pulse.codex.sessions"
 BACKEND = ("pulse.py", "pulse_alerts.py", "pulse_attention.py", "pulse_bridge.py",
-           "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py")
+           "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py", "pulse_sources.py")
 
 
 def assemble(folder: Path, executable: Path, python: Path) -> Path:
@@ -34,8 +34,8 @@ def assemble(folder: Path, executable: Path, python: Path) -> Path:
         "CFBundleName": "Pulse",
         "CFBundleDisplayName": "Pulse",
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.6.1",
-        "CFBundleVersion": "1",
+        "CFBundleShortVersionString": "0.7.0",
+        "CFBundleVersion": "3",
         "LSMinimumSystemVersion": "13.0",
         "LSUIElement": True,
         "NSHighResolutionCapable": True,

@@ -19,7 +19,7 @@ partial class PulseWindow {
         Put(panel,searchHeader,0,0,W-58,68);
         var field=new Grid();
         Put(field,Glyphs.Icon("search",17,Sub),12,9,17,17);
-        var prompt=Text(privacy?"搜索会话编号或项目编号":"搜索会话标题或项目名",13,Sub);
+        var prompt=Text(privacy?"搜索会话编号或项目编号":"搜索会话、项目或来源",13,Sub);
         prompt.Margin=new Thickness(37,0,38,0);
         prompt.IsHitTestVisible=false;
         field.Children.Add(prompt);
@@ -66,7 +66,8 @@ partial class PulseWindow {
         string query=sessionSearch.Text.Trim();
         if(query.Length==0)return packet.rows;
         // In privacy mode only the aliases that appear on screen are searchable.
-        return packet.rows.Where(r=>RowName(r).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 ||
+        return packet.rows.Where(r=>(!privacy && r.provider.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0) ||
+            RowName(r).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 ||
             ProjectName(r).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
     }
     IEnumerable<IGrouping<int,Row>> ListGroups(){

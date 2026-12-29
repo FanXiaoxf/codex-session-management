@@ -21,7 +21,7 @@ partial class PulseWindow {
         foreach(var a in state.alerts)if(knownAlerts.Add(a.token))fresh.Add(a.token);
         if(baseline || Muted || notices==NoticeMode.Silent || fresh.Count==0)return null;
         var labels=state.rows.Where(r=>fresh.Contains(r.token) &&
-                (notices==NoticeMode.Standard || r.status=="待审批" || r.status=="待回复"))
+                (notices==NoticeMode.Standard || r.status=="待审批" || r.status=="待回复" || r.status=="待确认"))
             .GroupBy(r=>r.status).Select(g=>g.Count()+" 条"+(g.Key=="本轮结束"?"已完成":g.Key));
         string summary=String.Join(" · ",labels);
         return summary.Length==0?null:summary;
