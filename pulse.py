@@ -1,8 +1,9 @@
 """Puppy for Windows and macOS. Read-only local session monitoring."""
 import argparse
-from collections import Counter
-from contextlib import closing
+from collections import Counter, defaultdict, deque
+from contextlib import ExitStack, closing
 from datetime import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ from pulse_projects import inventory, load_scope, project_key, recent_rows, sele
 from pulse_sources import (DEFAULT_SOURCES, PROVIDERS, DshIndex, load_sources, readonly,
                            save_sources, valid_id, workbuddy_sessions)
 from pulse_notices import DesktopNotices
+from pulse_rollout import RolloutReader
 
 RANK = {s: i for i, s in enumerate(
     ("待审批", "待回复", "待确认", "核实审批", "失败", "权限检查", "重连中", "运行中", "待核实", "本轮结束", "已中断", "未知"))}
@@ -27,18 +29,108 @@ def codex_home():
     return Path(os.getenv("CODEX_HOME") or Path.home() / ".codex").resolve()
 
 
+class ParentOutOfScope(ValueError):
+    """A visible side chat cannot authorize opening an unselected project."""
+
+
 def require_known(thread_id, rows):
-    row = next((r for r in rows if r["id"] == thread_id and r.get("openable", True)), None)
-    if row and isinstance(thread_id, str):
-        provider = row.get("provider", "Codex")
-        if provider == "Codex" and valid_id(thread_id):
-            return "codex://threads/" + thread_id
-        prefix, _, tid = thread_id.partition(":")
-        if provider == "WorkBuddy" and prefix == "workbuddy" and valid_id(tid):
-            return "workbuddy://chat/" + tid
-        if provider == "DSH" and prefix == "dsh" and valid_id(tid.removeprefix("session-")):
-            return "dsh://open"
+    known = {r["id"]: r for r in rows if r.get("openable", True)}
+    if not isinstance(thread_id, str) or thread_id not in known:
+        raise ValueError("找不到这个本机桌面会话")
+    row = known[thread_id]
+    provider = row.get("provider", "Codex")
+    if provider == "Codex" and valid_id(thread_id):
+        # A side URI launches a standalone chat. Every ancestor up to the
+        # desktop root must still belong to the selected projects.
+        seen = {thread_id}
+        while (parent := known[thread_id].get("parent_id")) is not None:
+            if not valid_id(parent) or parent in seen:
+                raise ValueError("侧边聊天的关联无效")
+            if parent not in known or known[parent].get("provider", "Codex") != "Codex":
+                raise ParentOutOfScope("主会话不在当前范围内，请同时选择主会话所在的项目")
+            seen.add(parent)
+            thread_id = parent
+        return "codex://threads/" + thread_id
+    prefix, _, tid = thread_id.partition(":")
+    if provider == "WorkBuddy" and prefix == "workbuddy" and valid_id(tid):
+        return "workbuddy://chat/" + tid
+    if provider == "DSH" and prefix == "dsh" and valid_id(tid.removeprefix("session-")):
+        return "dsh://open"
     raise ValueError("找不到这个本机桌面会话")
+
+
+def _tab_routes(home, parent):
+    """Optional desktop layout, read only on a split-view click."""
+    path = home / ".codex-global-state.sqlite"
+    try:
+        if path.is_file():
+            with closing(readonly(path)) as db:
+                row = db.execute("SELECT value FROM settings WHERE scope='atom' AND key=?",
+                                 ("thread-tab-routes-v1:" + parent,)).fetchone()
+            data = json.loads(row[0]) if row else None
+            if isinstance(data, dict) and isinstance(data.get("routes"), list):
+                return data
+    except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
+        pass
+    return {"routes": []}
+
+
+def _label(text):
+    return " ".join(text.split()) if isinstance(text, str) else ""
+
+
+def _desktop_labels(sessions, catalog):
+    """Only names for collision checks. Never inspect out-of-scope turns or send these maps to the UI."""
+    names = defaultdict(dict)
+    for s in sessions:
+        if s["source"] != "vscode":
+            continue
+        tid, parent = s["id"], s["parent_id"]
+        title = catalog[tid]["title"] if tid in catalog else None
+        label = (s["name"] or title) if parent else (title or s["name"])
+        names[parent][tid] = _label(label)
+    return names
+
+
+def _side_details(home, tid, parent, labels):
+    """Use only labels from the verified root, including siblings hidden by a filter."""
+    if parent == tid:
+        return None
+    roots = labels.get(None, {})
+    main = roots.get(parent, "")
+    unique = main and not any(k != parent and v.casefold() == main.casefold() for k, v in roots.items())
+    names = labels.get(parent, {}).copy()
+    layout = _tab_routes(home, parent)
+    tab = None
+    for route in layout["routes"]:
+        if not isinstance(route, dict) or route.get("kind") != "local-side-chat":
+            continue
+        params = route.get("params")
+        if (not isinstance(params, dict) or params.get("hostId") != "local"
+                or params.get("sourceConversationId") != parent or params.get("attached") is not True):
+            continue
+        child, title = params.get("conversationId"), params.get("title")
+        if not valid_id(child):
+            continue
+        if isinstance(title, str) and title.strip():
+            names[child] = title.strip()
+        if child == tid:
+            tab = route.get("tabId")
+    # Native accessibility names collapse whitespace. Compare the same way so
+    # two similar sibling labels never cause a guessed selection.
+    # A nested chat can only be auto-selected if a route explicitly places
+    # it on this root. Otherwise leave selection to the user.
+    title = _label(names.get(tid)) if unique else ""
+    if any(other != tid and _label(label).casefold() == title.casefold() for other, label in names.items()):
+        title = ""
+    topology = layout.get("topology")
+    right = topology.get("right") if isinstance(topology, dict) else None
+    visible = (isinstance(tab, str) and bool(tab) and isinstance(right, dict)
+               and right.get("open") is True and right.get("activeTabId") == tab
+               and isinstance(right.get("tabIds"), list) and tab in right["tabIds"]
+               and topology.get("rightPanelFullWidth") is False)
+    return dict(type="side_chat", id=tid, parent_id=parent, parent_title=main,
+                side_title=title, side_visible=bool(title and visible))
 
 
 class Signals:
@@ -190,7 +282,7 @@ def recent_progress(history, windows, now):
     return result
 
 
-def retry_activity(home, history, turns, now):
+def retry_activity(home, history, turns, now, rollout_progress=None):
     """Return (last activity, still retrying) for selected desktop turns only."""
     windows = {}
     for tid, turn in turns.items():
@@ -199,7 +291,10 @@ def retry_activity(home, history, turns, now):
             windows[tid] = (turn["turn_id"], max(start, now - 90))
     if not windows:
         return {}
-    progress = recent_progress(history, windows, now)
+    progress = recent_progress(history, windows, now) if history is not None else {}
+    for tid, stamp in (rollout_progress or {}).items():
+        if tid in windows and windows[tid][1] <= stamp <= now:
+            progress[tid] = max(progress.get(tid, 0), stamp)
     result = {tid: (stamp, False) for tid, stamp in progress.items()}
     try:
         with closing(readonly(home / "logs_2.sqlite")) as logs:
@@ -246,6 +341,51 @@ def classify(live, turn, stamp, now):
     return "未知", "不认识的本轮状态"
 
 
+def discover_sessions(db, catalog, workers=False):
+    """Resolve desktop roots and attached user chats before applying project filters."""
+    fields = {r[1] for r in db.execute("PRAGMA table_info(threads)")}
+    parent = "attached_thread_parent_id" if "attached_thread_parent_id" in fields else "NULL"
+    kind = "thread_source" if "thread_source" in fields else "'user'"
+    sources = "source='vscode'" + (" OR source LIKE '%subagent%'" if workers else "")
+    query = f"""SELECT id, substr(name,1,160) AS name, cwd, updated_at, originator,
+                       source, rollout_path, {parent} AS parent_id, {kind} AS kind
+                FROM threads WHERE archived=0 AND ({sources})"""
+    pending, attached, tasks = deque(), defaultdict(list), []
+    for row in db.execute(query):
+        tid = row["id"]
+        if not valid_id(tid):
+            continue
+        if row["source"] != "vscode":
+            tasks.append(row)
+            continue
+        if row["originator"] not in ALLOWED:
+            continue
+        if not row["cwd"] and tid in catalog:
+            row = dict(row, cwd=catalog[tid]["cwd"])
+        parent_id = row["parent_id"]
+        if parent_id is None:
+            if tid in catalog:
+                pending.append(row)
+        elif row["kind"] == "user" and valid_id(parent_id):
+            attached[parent_id].append(row)
+
+    # Side chats often have no catalog entry. Only follow explicit links from
+    # verified roots. Orphans, cycles and diagnostic workers cannot seed a tree.
+    sessions = []
+    while pending:
+        row = pending.popleft()
+        sessions.append(row)
+        children = attached.pop(row["id"], ())
+        if children:
+            # Bind clicks to the entire route even when a filtered ancestor
+            # moves. Compute it once per parent, with bounded space per row.
+            prefix = row["parent_path"] if row["parent_id"] else ""
+            path = hashlib.sha256((prefix + "/" + row["id"]).encode("utf-8")).hexdigest()
+            for child in children:
+                pending.append(dict(child, cwd=child["cwd"] or row["cwd"], parent_path=path))
+    return sessions + tasks
+
+
 class Monitor:
     def __init__(self, home=None, workers=False, *, dsh_home=None, workbuddy_home=None):
         self.home = (Path(home) if home else codex_home()).resolve()
@@ -257,10 +397,13 @@ class Monitor:
         self.signals = Signals()
         self.reviews = ReviewCounter(self.home)
         self.notices = DesktopNotices()
+        self.rollouts = RolloutReader(self.home)
         self.event_log = []
         self.rpc = None
         self.projects = {}
         self._cache = ()
+        self._labels = {}
+        self._question_ids = {}
         self._cache_lock = threading.Lock()
         self.notice = "实时审批未连接"
 
@@ -284,35 +427,38 @@ class Monitor:
         events, hooks_notice = hook_events(self.home, now)
         hook_states = {}
         with closing(readonly(self.home / "state_5.sqlite")) as c:
-            select = """SELECT id,substr(name,1,160) AS name,cwd,updated_at,
-                       originator,source,rollout_path FROM threads WHERE archived=0 """
-            # Child sessions and CLI conversations are never normal desktop rows.
-            if self.workers:
-                select += "AND (source='vscode' OR source LIKE '%subagent%')"
-            else:
-                select += "AND source='vscode'"
-            sessions = [s for s in c.execute(select) if valid_id(s["id"]) and (
-                (s["id"] in catalog and s["originator"] in ALLOWED) or
-                (self.workers and s["source"] != "vscode"))]
+            sessions = discover_sessions(c, catalog, self.workers)
+        # Windows title matching must remain unambiguous across the whole desktop.
+        labels = _desktop_labels(sessions, catalog) if any(s["parent_id"] for s in sessions) else {}
         # Keep the picker complete, but only inspect turns and questions in scope.
         entries = [dict(id=s["id"], cwd=s["cwd"] or (catalog[s["id"]]["cwd"] if s["id"] in catalog else ""),
                         updated_at=s["updated_at"]) for s in sessions]
         keys = {e["id"]: project_key(e["cwd"]) for e in entries}
         if selected is not None:
             sessions = [s for s in sessions if keys[s["id"]] in selected]
-        try:
-            questions = {}
-            with closing(readonly(self.home / "thread_history_1.sqlite")) as c:
+        desktop_ids = {s["id"] for s in sessions if s["source"] == "vscode"}
+        questions = {}
+        with ExitStack() as stack:
+            try:
+                c = stack.enter_context(closing(readonly(self.home / "thread_history_1.sqlite")))
                 c.execute("BEGIN")
                 turns = {s["id"]:c.execute("""SELECT status,started_at,completed_at,turn_id
                          FROM thread_turns WHERE thread_id=? ORDER BY rollout_ordinal DESC LIMIT 1""",
                          (s["id"],)).fetchone() for s in sessions}
-                questions = {tid:read_questions(c, tid, turn, with_keys=True) for tid,turn in turns.items()
-                             if turn and turn["status"] == "inProgress"}
-                retries = retry_activity(self.home, c, {
-                    tid: turn for tid, turn in turns.items() if tid in catalog and turn
-                    and turn["status"] == "inProgress" and turn["completed_at"] is None
-                }, now)
+            except sqlite3.OperationalError:
+                c, turns = None, {}
+            recovered = self.rollouts.reconcile(c, sessions, turns, live, now)
+            retries = retry_activity(self.home, c, {
+                tid: turn for tid, turn in turns.items() if tid in desktop_ids and turn
+                and turn["status"] == "inProgress" and turn["completed_at"] is None
+            }, now, recovered)
+            if c is not None:
+                for tid, turn in turns.items():
+                    if turn and turn["status"] == "inProgress":
+                        try:
+                            questions[tid] = read_questions(c, tid, turn, with_keys=True)
+                        except sqlite3.OperationalError:
+                            questions[tid] = None  # Keep independently recovered turn status.
                 for s in sessions:
                     turn = turns.get(s["id"])
                     if not turn:
@@ -320,36 +466,53 @@ class Monitor:
                     values = events.get((s["id"],turn["turn_id"]))
                     if values:
                         hook_states[s["id"]] = hook_attention(c,self.home,s,turn,values,now,self.notices)
-        except sqlite3.OperationalError:
-            turns = {}
-            retries = {}
+            q_ok = c is not None and bool(turns) and None not in questions.values()
+        # A locked question index is not evidence of an answer. A rollout can
+        # still identify the exact active turn. Never carry IDs into a new turn.
+        remembered = {}
+        for tid, turn in turns.items():
+            if not turn or turn["status"] != "inProgress" or not turn["turn_id"]:
+                continue
+            identity = (tid, turn["turn_id"], keys[tid])
+            ids = questions.get(tid)
+            if ids is None:
+                ids = self._question_ids.get(identity)
+            if ids:
+                remembered[identity] = ids
+        self._question_ids = remembered
         if self.rpc:
-            self.rpc.update_targets([s["id"] for s in sessions if s["id"] in catalog and
-                (s["id"] in live or (turns.get(s["id"]) and turns[s["id"]]["status"] == "inProgress"))])
+            self.rpc.update_targets([tid for tid in desktop_ids if tid in live or
+                (turns.get(tid) and turns[tid]["status"] == "inProgress")])
         for s in sessions:
             tid = s["id"]
             cat = catalog.get(tid)
-            worker = cat is None
+            worker = tid not in desktop_ids
             key = keys[tid]
             title = (cat["title"] if cat else None) or s["name"] or ("子任务 " if worker else "会话 ") + tid[-6:]
+            if not worker and s["parent_id"] is not None:
+                title = "侧边聊天 · " + title
             turn = turns.get(tid)
-            stamp = updated_seconds(s["updated_at"])
+            stamp = max(updated_seconds(s["updated_at"]), recovered.get(tid, 0))
             if turn:
                 stamp = max(stamp, updated_seconds(turn["completed_at"] or turn["started_at"]))
-            if turn and turn["status"] == "inProgress":
+            if tid not in recovered and turn and turn["status"] == "inProgress":
                 try:
                     path = session_file(self.home, s["rollout_path"])
                     if path is not None:
                         stamp = max(stamp, path.stat().st_mtime)
                 except (OSError, ValueError, TypeError):
                     pass
-            if turn:
+            waiting_for_index = (turn and turn["status"] in END and
+                                 live.get(tid, 0) > (turn["completed_at"] or 0) + 1)
+            if turn and not waiting_for_index:
                 self.signals.sync_turn(tid, turn["turn_id"], turn["status"] in END)
             activity, retrying = retries.get(tid, (0, False))
             stamp = max(stamp, activity)
-            state = self.signals.current(tid) if (not turn or turn["status"] not in END) else None
-            status, evidence = state or classify(live.get(tid), turn, stamp, now)
-            source = "实时" if state else ("子任务" if worker else "本机")
+            state = self.signals.current(tid) if (not turn or waiting_for_index or turn["status"] not in END) else None
+            # A metadata edit or a copied log is not proof of progress on this turn.
+            activity_stamp = max(turn["started_at"], recovered[tid], activity) if tid in recovered else stamp
+            status, evidence = state or classify(live.get(tid), turn, activity_stamp, now)
+            source = "实时" if state else ("会话日志" if tid in recovered else "子任务" if worker else "本机")
             if retrying and status in {"运行中", "待核实"}:
                 status, evidence, source = "重连中", "本轮响应中断，Codex 正在自动重试", "本机"
             pending = status in {"待审批","待回复"}
@@ -357,7 +520,7 @@ class Monitor:
             if hook and not pending and not (state and hook[0] in ("核实审批","权限检查")):
                 status,evidence,pending = hook
                 source = "Hook"
-            question_ids = questions.get(tid) or ()
+            question_ids = remembered.get((tid, turn["turn_id"], key), ()) if turn else ()
             unanswered = len(question_ids)
             if unanswered:
                 if status == "待审批":
@@ -369,6 +532,8 @@ class Monitor:
                         evidence = f"{unanswered} 个未答问题 · 另需核实权限"
                     source = "异步提问"
                     pending = True
+                if questions.get(tid) is None:
+                    evidence += " · 问题索引暂不可用，沿用上次记录"
             # Use identifiers only, never the request text, to distinguish successive prompts.
             request_ids = question_ids
             if turn and status in {"核实审批", "待审批", "待回复"}:
@@ -384,12 +549,14 @@ class Monitor:
                              openable=not worker, request_ids=request_ids,
                              completed_at=turn["completed_at"] if turn else None,
                              turn=turn["turn_id"] if turn else None))
+            if not worker and s["parent_id"] is not None:
+                rows[-1]["parent_id"] = s["parent_id"]
+                rows[-1]["parent_path"] = s["parent_path"]
         # Automatic review events have no project attribution.
         try:
             self.event_log = self.reviews.poll() if selected is None else []
         except sqlite3.Error:
             self.event_log = []
-        q_ok = bool(turns) and None not in questions.values()
         self.notice = ("问题监听中" if q_ok else "问题索引不可用") + " · " + (
             self.rpc.state if self.rpc else hooks_notice)
         if not sessions:
@@ -398,16 +565,17 @@ class Monitor:
             event = self.reviews.last[1]
             self.notice = {"started":"全局自动审查中", "completed":"全局自动审查结束",
                            "strictReviewRequired":"全局严格审查"}[event.split("/")[-1]]
-        return rows, entries
+        return rows, entries, labels
 
     def snapshot(self, selected=None):
         now = time.time()
+        labels = {}
         rows, entries, notices, warnings, errors = [], [], [], [], []
         self.event_log = []
         for name in self.sources:
             try:
                 if name == "Codex":
-                    codex, projects = self._codex_rows(selected, now)
+                    codex, projects, labels = self._codex_rows(selected, now)
                     rows.extend(codex)
                     entries.extend(projects)
                     notices.append(self.notice)
@@ -428,6 +596,8 @@ class Monitor:
                 warnings.append(name + " 索引不可用")
                 if name == "Codex" and self.rpc:
                     self.rpc.update_targets([])
+        if "Codex" not in self.sources:
+            self._question_ids.clear()
         self.warning = " · ".join(warnings)
         if errors and len(errors) == len(self.sources):
             raise errors[0]
@@ -445,12 +615,33 @@ class Monitor:
         self.notice = " · ".join(warnings + notices)
         with self._cache_lock:
             self.projects = projects
-            self._cache = tuple(rows)
+            self._cache, self._labels = tuple(rows), labels
         return rows
 
-    def open(self, thread_id):
+    def side_matches(self, target):
+        """Recheck a reported selection without launching anything a second time."""
+        if not target.get("side_title"):
+            return False
         with self._cache_lock:
-            uri = require_known(thread_id, self._cache)
+            rows, labels = self._cache, self._labels
+        tid = target["id"]
+        try:
+            root = require_known(tid, rows).removeprefix("codex://threads/")
+        except ValueError:
+            return False
+        if root != target["parent_id"]:
+            return False
+        current = _side_details(self.home, tid, root, labels)
+        return bool(current and current["parent_title"] == target["parent_title"]
+                    and current["side_title"] == target["side_title"])
+
+    def open(self, thread_id, *, split=False):
+        with self._cache_lock:
+            rows, labels = self._cache, self._labels
+        uri = require_known(thread_id, rows)
+        root = uri.removeprefix("codex://threads/")
+        is_side = uri.startswith("codex://threads/") and root != thread_id
+        details = _side_details(self.home, thread_id, root, labels) if split and is_side else None
         if sys.platform == "darwin":
             # Never pass a user-supplied URL or the bridge's stdio to Launch Services.
             subprocess.run(["/usr/bin/open", uri], check=True, timeout=5,
@@ -459,8 +650,10 @@ class Monitor:
             os.startfile(uri)
         if uri == "dsh://open":
             return "已请求打开 DSH，请在主窗口选择会话"
+        if is_side and not split:
+            return "已请求打开主会话，请在摘要中选择对应的侧边聊天"
         system = "macOS" if sys.platform == "darwin" else "Windows"
-        return f"已向 {system} 请求打开会话 · " + thread_id[-6:]
+        return details or f"已向 {system} 请求打开会话 · " + thread_id[-6:]
 
 
 def brief(rows):
@@ -558,7 +751,10 @@ def main():
         rows = recent_rows(monitor.snapshot(selected), max_days, keep_active)
         if not any(r["id"] == args.open for r in rows):
             p.error("当前监控范围内没有这个会话")
-        print(monitor.open(args.open))
+        try:
+            print(monitor.open(args.open))
+        except ParentOutOfScope as exc:
+            p.error(str(exc))
     else:
         from pulse_rpc import Observer, available
         if args.check_proxy or ("Codex" in monitor.sources and available(monitor.home)):

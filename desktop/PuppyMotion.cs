@@ -12,27 +12,32 @@ partial class PuppyWindow {
     Pose? requestedPose;
     int perchVersion,hoverVersion;
     bool peeking;
-    bool OverCapsule {get{return miniRow.IsMouseOver || perch.IsMouseOver;}}
+    bool previewInside;
+    bool OverCapsule {get{return mode=="--preview"?previewInside:miniRow.IsMouseOver || perch.IsMouseOver;}}
 
     void SetupPerch(){
         perch.Margin=shell.Margin;
         perch.RenderTransform=offset;
         stage.Children.Add(perch);
-        perch.MouseEnter+=(s,e)=>HoverPuppy(true);
-        perch.MouseLeave+=(s,e)=>HoverPuppy(false);
+        perch.MouseEnter+=(s,e)=>HoverPuppy(e,true);
+        perch.MouseLeave+=(s,e)=>HoverPuppy(e,false);
         IsVisibleChanged+=(s,e)=>SyncPuppy();
         StateChanged+=(s,e)=>SyncPuppy();
     }
     void WatchCapsule(){
         ++hoverVersion;
         peeking=false;
-        miniRow.MouseEnter+=(s,e)=>{if(s==miniRow)HoverPuppy(true);};
-        miniRow.MouseLeave+=(s,e)=>{if(s==miniRow)HoverPuppy(false);};
+        miniRow.MouseEnter+=(s,e)=>{if(s==miniRow)HoverPuppy(e,true);};
+        miniRow.MouseLeave+=(s,e)=>{if(s==miniRow)HoverPuppy(e,false);};
     }
-    void HoverPuppy(bool inside){
+    void HoverPuppy(MouseEventArgs input,bool inside){
+        if(mode=="--preview"){
+            if(!(input is PreviewHover))return;
+            previewInside=inside;
+        }
         int ticket=++hoverVersion;
         if(inside){
-            if(dragging || Mouse.LeftButton!=MouseButtonState.Released)return;
+            if(dragging || (mode!="--preview" && Mouse.LeftButton!=MouseButtonState.Released))return;
             peeking=true;
             if(capsulePuppy!=null && capsulePuppy.Scene==Pose.Peek)
                 Animate(capsulePuppy,OpacityProperty,1,85);

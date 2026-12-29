@@ -95,6 +95,13 @@ partial class PuppyWindow {
         dog.PetAt(point);
         Expect(dog.Touched==expected && compact,"puppy response: "+expected);
     }
+    // RaiseEvent exercises the routed handlers, but does not update WPF's
+    // physical pointer. Pair each synthetic event with its own hover state.
+    sealed class PreviewHover : MouseEventArgs {
+        public PreviewHover(RoutedEvent action):base(Mouse.PrimaryDevice,Environment.TickCount){
+            RoutedEvent=action;
+        }
+    }
     async Task RecordPetting(){
         Expect(backend==null && mode=="--preview","puppy samples only");
         var frames=new List<RenderTargetBitmap>();
@@ -114,15 +121,15 @@ partial class PuppyWindow {
             }
         };
         var before=SurfaceBounds();
-        miniRow.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=Mouse.MouseEnterEvent});
+        miniRow.RaiseEvent(new PreviewHover(Mouse.MouseEnterEvent));
         await record(27);
         var dog=capsulePuppy;
         Expect(dog!=null && dog.Scene==Pose.Peek && dog.IsHitTestVisible && Canvas.GetTop(dog)<0,"peek");
         ExpectBounds(before,"hover must not move the capsule");
         Save("puppy-peek");
-        miniRow.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=Mouse.MouseLeaveEvent});
+        miniRow.RaiseEvent(new PreviewHover(Mouse.MouseLeaveEvent));
         await Task.Delay(75);
-        perch.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=Mouse.MouseEnterEvent});
+        perch.RaiseEvent(new PreviewHover(Mouse.MouseEnterEvent));
         TouchSpot(Spot.Head,64,29);
         await record(23);
         Expect(capsulePuppy==dog,"crossing onto the puppy keeps it visible");
@@ -140,8 +147,11 @@ partial class PuppyWindow {
         dog.StrokeHead(new Point(dog.ActualWidth*.65,dog.ActualHeight*.24));
         Expect(dog.Touched==Spot.Head,"horizontal stroke");
         await record(23);
-        perch.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=Mouse.MouseLeaveEvent});
+        perch.RaiseEvent(new PreviewHover(Mouse.MouseLeaveEvent));
         await record(12);
+        // Dispatcher timers can be deferred by frame capture. Still require
+        // both leave timers to have finished before the preview succeeds.
+        for(int i=0;i<20 && capsulePuppy!=null;i++)await Task.Delay(25);
         Expect(capsulePuppy==null,"leave capsule and puppy");
         SaveMotion(frames,"puppy-petting.gif",i=>(byte)(i==0 || i==frames.Count-1?36:5));
     }

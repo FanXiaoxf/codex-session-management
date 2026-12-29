@@ -196,6 +196,10 @@ partial class PuppyWindow : Window
         DismissSheets();
         if(fold)EndSearch();
         compact=fold;
+        if(!fold && foldedAlerts.Count!=0){
+            foldedAlerts.Clear();
+            RenderIsland();
+        }
         if(!fold && listPending)RenderList(false);
         if(fold && avoid && mode=="")guard.Start();else guard.Stop();
         SaveAnchor();
@@ -228,6 +232,7 @@ partial class PuppyWindow : Window
         loginMode=login;
         pythonPath=python;
         LoadLook();
+        Closed+=(s,e)=>CancelSideChat();
         if(mode=="" || mode=="--check-live")SetupClosing();
         Title="Puppy · 会话浮窗 "+typeof(PuppyWindow).Assembly.GetName().Version.ToString(3);
         WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;

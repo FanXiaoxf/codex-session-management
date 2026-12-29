@@ -39,6 +39,7 @@ def build(runtime=None):
         return output
     output.parent.mkdir(exist_ok=True)
     refs = ["System.Web.Extensions.dll", "WPF/PresentationFramework.dll", "WPF/UIAutomationProvider.dll",
+            "WPF/UIAutomationClient.dll", "WPF/UIAutomationTypes.dll",
             "WPF/PresentationCore.dll", "WPF/WindowsBase.dll", "System.Xaml.dll",
             "System.Windows.Forms.dll", "System.Drawing.dll", "Microsoft.CSharp.dll",
             "System.IO.Compression.dll"]

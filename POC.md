@@ -128,7 +128,10 @@ Puppy 按本地会话的工作目录分组。同名目录用编号和父目录�
 运行时以 `CODEX_HOME` 或 `%USERPROFILE%\.codex` 为根目录。连接使用 `mode=ro` 和 `PRAGMA query_only=ON`，保留对 WAL 中最新事务的可见性。Puppy 不写 Codex 数据库，不添加开机启动项。0.2 的 Hook 单独写入自己的事件缓存。下列数据库属于本机版本内部结构，升级后需重新核对。
 
 1. `sqlite/codex.db` 的 `local_thread_catalog` 提供本机线程和标题，和 `state_5.sqlite` 的未归档主线程取交集。当前安装的桌面会话来源标记为 `vscode`，通过目录和 originator 再过滤。
+   Puppy 还会沿 `threads.attached_thread_parent_id` 查找这些主会话下的未归档用户侧聊。侧聊可以没有独立的目录项，状态和提醒使用侧聊自身的 ID。工作目录缺失时沿用父会话的项目。缺少关联字段的旧库继续使用原有主会话筛选逻辑。
+   点击侧聊时，Puppy 沿父子关系核对监控范围，再用根会话 ID 打开深链。Windows 原生版在跳转和回执校验时读取本地保存的标签信息，结合前台窗口的主会话标题、摘要和唯一侧聊标题选择标签。打开请求发出后收起已完成侧聊的卡片，收到选中回执后再核对目标和原事件，移除对应的完成提醒。
 2. `thread_history_1.sqlite` 的 `thread_turns` 以 `rollout_ordinal` 排序，区分 `completed`、`interrupted`、`failed` 和 `inProgress`。运行时交叉检查 `active_chat_turns` 及当前日志的修改时间。只有近期活动时显示推断，缺少证据时显示待核实。静默不会变成成功。轮询可能漏掉两次刷新间的快速过渡。
+   索引滞后时，Puppy 会核对选定会话的本地日志文件头，从轮次事件恢复状态。已完成的同轮索引优先。冷启动时按轮次边界回读，边界稀疏时可能读到文件开头。单条超过 1 MiB 的记录会跳过，最近 8 个历史轮次 ID 用于识别重放。不会另存日志正文。
 3. 主会话实测在 00:22:54 出现 `failed`，错误类型为 `usageLimitExceeded`。01:06:43 用户继续后启动新一轮。`--include-workers` 另观察到子任务在 01:09:03 运行，01:09:19 完成。诊断开关不改变默认主会话范围。
 
 ### 审批
@@ -155,7 +158,7 @@ Windows 接收 [本地会话深链](https://learn.chatgpt.com/docs/reference/com
 - 去程匹配 `thread/read`、`thread/items/list`、`thread/queue/list`、`thread/turns/list`。
 - 返回匹配 `thread/read`、`thread/readState/update`、`thread/turns/list`。
 
-实际切换可能导致 Codex 更新该会话的已读记录。PoC 不模拟批准、回复或点击 Codex 界面。常规窗口只提示已交给系统，在桌面日志有变化的版本上需重新验证。
+实际切换可能导致 Codex 更新该会话的已读记录。Puppy 不会代用户批准或回复。用户主动点击侧聊时，Windows 原生版还会通过辅助功能尝试选择对应标签。若无法确认选中，保留完成提醒。桌面客户端更新后需重新验证。
 
 ## 复测命令
 

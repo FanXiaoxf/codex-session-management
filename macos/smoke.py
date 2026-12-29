@@ -51,6 +51,7 @@ def _fixture(home: Path) -> dict[str, str]:
         env.pop(key, None)
     env.update(HOME=str(home), USERPROFILE=str(home), CFFIXED_USER_HOME=str(home),
                PULSE_SMOKE_HOME=str(home), CODEX_HOME=str(codex),
+               DSH_HOME=str(home / ".dsh"), WORKBUDDY_HOME=str(home / ".workbuddy"),
                LOCALAPPDATA=str(home / "AppData/Local"), PYTHONNOUSERSITE="1")
     return env
 

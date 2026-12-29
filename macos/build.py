@@ -14,7 +14,8 @@ ROOT = PACKAGE.parent
 # Preserve macOS preferences and upgrade identity across the display name change.
 IDENTIFIER = "local.pulse.codex.sessions"
 BACKEND = ("pulse.py", "pulse_alerts.py", "pulse_attention.py", "pulse_bridge.py",
-           "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py", "pulse_sources.py")
+           "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py",
+           "pulse_rollout.py", "pulse_sources.py")
 
 
 def assemble(folder: Path, executable: Path, python: Path) -> Path:
@@ -47,22 +48,36 @@ def assemble(folder: Path, executable: Path, python: Path) -> Path:
     return app
 
 
-def install(staged: Path, dest: Path) -> None:
-    """Keep the last working build until signing and the isolated smoke test succeed."""
-    previous = staged.parent / "previous.app"
+def install(staged: Path, dest: Path, *, disk_image: Path | None = None) -> None:
+    """Publish a verified app and, when requested, its matching DMG together."""
+    previous = None
     if dest.is_symlink():
         raise RuntimeError(f"目标是符号链接，已保留原文件。{dest}")
     if dest.exists():
         metadata = dest / "Contents/Info.plist"
         if not metadata.is_file() or plistlib.loads(metadata.read_bytes()).get("CFBundleIdentifier") != IDENTIFIER:
             raise RuntimeError(f"目标不是本项目生成的应用，已保留原文件。{dest}")
-        dest.rename(previous)
+        # Keep the previous app outside the caller's disposable staging area.
+        # Even a second error during rollback must not delete that backup.
+        previous = Path(tempfile.mkdtemp(prefix=".puppy-backup-", dir=dest.parent)) / dest.name
+    installed = False
     try:
+        if previous:
+            dest.rename(previous)
         staged.rename(dest)
+        installed = True
+        if disk_image is not None:
+            disk_image.replace(dest.parent / disk_image.name)
     except OSError:
-        if previous.exists():
-            previous.rename(dest)
+        if installed:
+            dest.rename(staged)
+        if previous:
+            if previous.exists():
+                previous.rename(dest)
+            previous.parent.rmdir()
         raise
+    if previous:
+        shutil.rmtree(previous.parent)
 
 
 def build(check: bool = False) -> Path:
@@ -101,9 +116,10 @@ def main() -> int:
         print(f"已生成 {app}", flush=True)
         if args.run:
             launch = ["/usr/bin/open"]
-            if os.environ.get("CODEX_HOME"):
-                home = Path(os.environ["CODEX_HOME"]).expanduser().resolve()
-                launch.extend(["--env", f"CODEX_HOME={home}"])
+            for key in ("CODEX_HOME", "DSH_HOME", "WORKBUDDY_HOME"):
+                if os.environ.get(key):
+                    home = Path(os.environ[key]).expanduser().resolve()
+                    launch.extend(["--env", f"{key}={home}"])
             subprocess.run([*launch, app], check=True)
     except (RuntimeError, ImportError, OSError, subprocess.CalledProcessError, plistlib.InvalidFileException) as exc:
         print(f"Puppy 构建或启动失败。{exc}", file=sys.stderr)

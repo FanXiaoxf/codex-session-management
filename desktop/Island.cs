@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -78,9 +79,15 @@ partial class PuppyWindow {
         Put(footer,advanceButton,213,7,28,28);
         Put(footer,removeButton,246,7,28,28);
     }
+    readonly HashSet<string> foldedAlerts=new HashSet<string>();
+    Alert[] VisibleAlerts(){
+        if(Muted)return new Alert[0];
+        if(foldedAlerts.Count==0)return packet.alerts;
+        return packet.alerts.Where(a=>!foldedAlerts.Contains(a.token)).ToArray();
+    }
     void NextAlert(){
-        if(active==null || packet.alerts.Length<2)return;
-        var all=packet.alerts;
+        var all=VisibleAlerts();
+        if(active==null || all.Length<2)return;
         pickedToken=all[(Array.FindIndex(all,a=>a.token==active.token)+1)%all.Length].token;
         RenderIsland();
     }
@@ -102,7 +109,8 @@ partial class PuppyWindow {
         miniMoon.Visibility=Muted?Visibility.Visible:Visibility.Hidden;
         miniArrow.Visibility=Muted?Visibility.Hidden:Visibility.Visible;
         quietButton.Visibility=Muted && loaded && String.IsNullOrEmpty(packet.error as string)?Visibility.Visible:Visibility.Collapsed;
-        var all=Muted?new Alert[0]:packet.alerts;
+        if(foldedAlerts.Count!=0)foldedAlerts.IntersectWith(packet.alerts.Select(a=>a.token));
+        var all=VisibleAlerts();
         int index=Math.Max(0,Array.FindIndex(all,a=>a.token==pickedToken));
         var row=all.Length==0?null:packet.rows.FirstOrDefault(r=>r.token==all[index].token && r.id==all[index].id);
         if(active!=null && (row==null || row.token!=active.token)){
