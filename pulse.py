@@ -1,4 +1,4 @@
-"""Pulse for Windows and macOS. Read-only local session monitoring."""
+"""Puppy for Windows and macOS. Read-only local session monitoring."""
 import argparse
 from collections import Counter
 from contextlib import closing
@@ -497,7 +497,7 @@ def watch(monitor, seconds, interval=.75, selected=None, max_days=0, keep_active
 def main():
     if sys.stdout and not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding="utf-8")
-    p = argparse.ArgumentParser(description="Pulse · 本机桌面会话验证")
+    p = argparse.ArgumentParser(description="Puppy · 本机桌面会话验证")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--summary",action="store_true",help="输出脱敏统计")
     mode.add_argument("--watch",type=float,metavar="SECONDS",help="监听并打印脱敏变更")
@@ -551,7 +551,7 @@ def main():
         try:
             selected, max_days, keep_active = load_scope(selection_path())
         except (ValueError, OSError):
-            p.error("项目设置无法读取，请在 Pulse 窗口中重新选择项目")
+            p.error("项目设置无法读取，请在 Puppy 窗口中重新选择项目")
     if args.summary:
         print(json.dumps(brief(recent_rows(monitor.snapshot(selected), max_days, keep_active)), ensure_ascii=False))
     elif args.open:
@@ -586,7 +586,7 @@ def main():
 
 if __name__ == "__main__":
     if sys.version_info[:2] != (3, 12):
-        raise SystemExit("Pulse 源码版需要 Python 3.12。请使用 Pulse.cmd 或 Pulse-Mac.command 启动。")
+        raise SystemExit("Puppy 源码版需要 Python 3.12。请使用 Puppy.cmd 或 Puppy-Mac.command 启动。")
     try:
         main()
     except KeyboardInterrupt:

@@ -16,7 +16,7 @@ import pulse
 
 class MacBundleTests(unittest.TestCase):
     def setUp(self):
-        self.home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="Pulse 测试 "))).resolve()
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="Puppy 测试 "))).resolve()
         binary = self.home / "stand-in"
         binary.write_bytes(b"not executable")
         self.app = build.assemble(self.home / "staging", binary, Path(sys.executable))
@@ -24,7 +24,10 @@ class MacBundleTests(unittest.TestCase):
 
     def test_assembly_copies_only_required_backend(self):
         info = plistlib.loads((self.content / "Info.plist").read_bytes())
-        self.assertEqual(info["PulsePython"], sys.executable)
+        self.assertEqual(self.app.name, "Puppy.app")
+        for key in ("CFBundleExecutable", "CFBundleName", "CFBundleDisplayName"):
+            self.assertEqual(info[key], "Puppy")
+        self.assertEqual(info["PuppyPython"], sys.executable)
         self.assertEqual(info["CFBundleIdentifier"], build.IDENTIFIER)
         self.assertTrue(info["LSUIElement"])
         self.assertTrue((self.content / "MacOS" / info["CFBundleExecutable"]).is_file())
@@ -40,7 +43,7 @@ class MacBundleTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_keeps_unrelated_bundle_and_rolls_back_on_error(self):
-        dest = self.home / "Pulse.app"
+        dest = self.home / "Puppy.app"
         dest.mkdir()
         with self.assertRaises(RuntimeError):
             build.install(self.app, dest)
@@ -100,7 +103,7 @@ class MacBundleTests(unittest.TestCase):
         self.assertIsNone(restored["selected"])
         self.assertEqual(len(restored["rows"]), 2)
         self.assertEqual(restored["alerts"], [])
-        path = self.home / "Library/Application Support/Pulse/projects.json"
+        path = self.home / "Library/Application Support/Puppy/projects.json"
         self.assertIsNone(json.loads(path.read_text(encoding="utf-8"))["projects"])
 
     def test_mac_entry_routes_gui_and_preserves_cli(self):

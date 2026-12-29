@@ -1,4 +1,4 @@
-"""Build Pulse.app using SwiftPM and the Python interpreter running this file."""
+"""Build Puppy.app using SwiftPM and the Python interpreter running this file."""
 import argparse
 import os
 from pathlib import Path
@@ -11,18 +11,19 @@ import tempfile
 
 PACKAGE = Path(__file__).resolve().parent
 ROOT = PACKAGE.parent
+# Preserve macOS preferences and upgrade identity across the display name change.
 IDENTIFIER = "local.pulse.codex.sessions"
 BACKEND = ("pulse.py", "pulse_alerts.py", "pulse_attention.py", "pulse_bridge.py",
            "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py", "pulse_sources.py")
 
 
 def assemble(folder: Path, executable: Path, python: Path) -> Path:
-    app = folder / "Pulse.app"
+    app = folder / "Puppy.app"
     contents = app / "Contents"
     resources = contents / "Resources"
     backend = resources / "backend"
     backend.mkdir(parents=True)
-    binary = contents / "MacOS" / "Pulse"
+    binary = contents / "MacOS" / "Puppy"
     binary.parent.mkdir()
     shutil.copyfile(executable, binary)
     binary.chmod(0o755)
@@ -30,9 +31,9 @@ def assemble(folder: Path, executable: Path, python: Path) -> Path:
         shutil.copyfile(ROOT / name, backend / name)
     info = {
         "CFBundleIdentifier": IDENTIFIER,
-        "CFBundleExecutable": "Pulse",
-        "CFBundleName": "Pulse",
-        "CFBundleDisplayName": "Pulse",
+        "CFBundleExecutable": "Puppy",
+        "CFBundleName": "Puppy",
+        "CFBundleDisplayName": "Puppy",
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": "0.7.0",
         "CFBundleVersion": "3",
@@ -40,7 +41,7 @@ def assemble(folder: Path, executable: Path, python: Path) -> Path:
         "LSUIElement": True,
         "NSHighResolutionCapable": True,
         "NSPrincipalClass": "NSApplication",
-        "PulsePython": str(python),
+        "PuppyPython": str(python),
     }
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
     return app
@@ -66,23 +67,23 @@ def install(staged: Path, dest: Path) -> None:
 
 def build(check: bool = False) -> Path:
     if sys.platform != "darwin":
-        raise RuntimeError("请在 macOS 13 或更新版本上构建 Pulse.app。")
+        raise RuntimeError("请在 macOS 13 或更新版本上构建 Puppy.app。")
     if sys.version_info[:2] != (3, 12):
-        raise RuntimeError("请使用 Python 3.12 构建 Pulse.app。")
+        raise RuntimeError("请使用 Python 3.12 构建 Puppy.app。")
     import sqlite3  # noqa: F401 - the on-device backend needs this standard module
 
     swift = ["/usr/bin/xcrun", "swift"]
     if check:
         subprocess.run(swift + ["test"], cwd=PACKAGE, check=True)
-    compile_cmd = swift + ["build", "-c", "release", "--product", "Pulse"]
+    compile_cmd = swift + ["build", "-c", "release", "--product", "Puppy"]
     subprocess.run(compile_cmd, cwd=PACKAGE, check=True)
     bin_dir = subprocess.check_output(swift + ["build", "-c", "release", "--show-bin-path"],
                                       cwd=PACKAGE, text=True).strip()
     dist = PACKAGE / "dist"
     dist.mkdir(exist_ok=True)
-    dest = dist / "Pulse.app"
+    dest = dist / "Puppy.app"
     with tempfile.TemporaryDirectory(prefix="stage-", dir=dist) as stage:
-        app = assemble(Path(stage), Path(bin_dir) / "Pulse", Path(sys.executable).absolute())
+        app = assemble(Path(stage), Path(bin_dir) / "Puppy", Path(sys.executable).absolute())
         subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", app], check=True)
         subprocess.run(["/usr/bin/codesign", "--verify", "--strict", app], check=True)
         subprocess.run([sys.executable, "-B", PACKAGE / "smoke.py", app], check=True)
@@ -92,7 +93,7 @@ def build(check: bool = False) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", action="store_true", help="成功后打开 Pulse.app")
+    parser.add_argument("--run", action="store_true", help="成功后打开 Puppy.app")
     parser.add_argument("--check", action="store_true", help="同时运行 Swift 单元测试")
     args = parser.parse_args()
     try:
@@ -105,7 +106,7 @@ def main() -> int:
                 launch.extend(["--env", f"CODEX_HOME={home}"])
             subprocess.run([*launch, app], check=True)
     except (RuntimeError, ImportError, OSError, subprocess.CalledProcessError, plistlib.InvalidFileException) as exc:
-        print(f"Pulse 构建或启动失败。{exc}", file=sys.stderr)
+        print(f"Puppy 构建或启动失败。{exc}", file=sys.stderr)
         return 1
     return 0
 

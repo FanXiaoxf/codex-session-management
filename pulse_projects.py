@@ -1,4 +1,4 @@
-"""Project identity, inventory and local preferences for Pulse."""
+"""Project identity, inventory and local preferences for Puppy."""
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 import hashlib
@@ -17,9 +17,13 @@ from pulse_display import group
 
 def selection_path():
     if sys.platform == "darwin":
-        return Path.home() / "Library/Application Support/Pulse/projects.json"
-    base = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
-    return Path(base) / "Pulse" / "projects.json"
+        base = Path.home() / "Library/Application Support"
+    else:
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    # Match desktop/Portable.cs. Upgrades reuse the whole profile without moving it.
+    current, legacy = base / "Puppy", base / "Pulse"
+    folder = legacy if not current.is_dir() and legacy.is_dir() else current
+    return folder / "projects.json"
 
 
 def _path(path):

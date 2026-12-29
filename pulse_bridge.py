@@ -1,4 +1,4 @@
-"""Pulse native desktop child process. Protocol output uses one UTF-8 writer."""
+"""Puppy native desktop child process. Protocol output uses one UTF-8 writer."""
 
 import hashlib
 import json

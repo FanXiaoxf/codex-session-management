@@ -5,7 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 
 // Original 24-unit paths. Each icon is a single WPF visual, including the
-// five independently animated bars of the Pulse mark.
+// five independently animated bars of the Puppy mark.
 static class Glyphs
 {
     public static FrameworkElement Icon(string name, double size, string hex, bool animate = false)
@@ -16,7 +16,7 @@ static class Glyphs
 
     private static readonly Dictionary<string, Geometry> Paths = new Dictionary<string, Geometry>();
 
-    private static Geometry Path(string data)
+    internal static Geometry Path(string data)
     {
         lock (Paths)
         {

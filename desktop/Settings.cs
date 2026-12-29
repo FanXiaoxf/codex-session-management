@@ -6,7 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     ScrollViewer optionScroll;
     StackPanel OptionPage(string title,Action back=null){
         var page=OpenSheet(title,back);
@@ -91,8 +91,8 @@ partial class PulseWindow {
         if(packet.sources.Contains("Codex"))
             Option(group,"beaker","验证审批","隔离实验",()=>{DismissSheets();Send(new{op="lab"});})
                 .ToolTip="隔离实验只使用本机模拟模型。「核实审批」仍需到 Codex 核实。";
-        Option(group,"quit","退出 Pulse",null,QuitPulse);
-        AddHint(items,"Pulse  "+typeof(PulseWindow).Assembly.GetName().Version.ToString(3)+"    ·    "+packet.notice);
+        Option(group,"quit","退出 Puppy",null,QuitPuppy);
+        AddHint(items,"Puppy  "+typeof(PuppyWindow).Assembly.GetName().Version.ToString(3)+"    ·    "+packet.notice);
     }
     void SourceOptions(){
         var items=OptionPage("会话来源",Settings);

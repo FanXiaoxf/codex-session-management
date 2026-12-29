@@ -6,7 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     const int PinnedSection=4;
     readonly List<string> pins=new List<string>();
     Grid browseHeader, searchHeader;

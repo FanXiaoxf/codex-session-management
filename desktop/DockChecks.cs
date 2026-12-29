@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Forms = System.Windows.Forms;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] static extern bool CreateCaret(IntPtr owner,IntPtr bitmap,int width,int height);
     [DllImport("user32.dll")] static extern bool SetCaretPos(int x,int y);
@@ -37,11 +37,11 @@ partial class PulseWindow {
         double original=H;
         anchorX=anchorY=1;
         try{
-            H=600;Height=H+2*Pad;
+            H=600;Height=HostHeight;
             ArrangeHome(area);
             UpdateLayout();
             var released=Place(area,MiniW,MiniH);
-            H=480;Height=H+2*Pad;
+            H=480;Height=HostHeight;
             Build();
             ParkWindow(area,released);
             await Task.Delay(330);
@@ -49,7 +49,7 @@ partial class PulseWindow {
             ExpectInsideWindow();
             log.Add("shorter host 600 -> 480 PASS");
         }finally{
-            H=original;Height=H+2*Pad;
+            H=original;Height=HostHeight;
             Build();
             ArrangeHome(area);
             UpdateLayout();
@@ -128,7 +128,7 @@ partial class PulseWindow {
     async void CheckDock(){
         var log=new List<string>();
         try{
-            Title="Pulse · 定位实测";
+            Title="Puppy · 定位实测";
             await AwaitLive();
             var a=WorkArea();
             log.Add("live sessions="+packet.rows.Length+" work="+a.Width+"x"+a.Height);
@@ -219,8 +219,8 @@ partial class PulseWindow {
             log.Add("expanded panel crossing PASS");
             Toggle(true);await Task.Delay(415);
             await CheckDrop(PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.Transform(
-                new Point(a.Left+25+MiniW/2,a.Top+23+MiniH/2)),false);
-            ExpectBounds(new Rect(a.Left+25,a.Top+23,MiniW,MiniH),"alt");
+                new Point(a.Left+25+MiniW/2,a.Top+CapsuleTop+11+MiniH/2)),false);
+            ExpectBounds(new Rect(a.Left+25,a.Top+CapsuleTop+11,MiniW,MiniH),"alt");
             var backup=AnchorText();
             anchorX=anchorY=1;
             ReadAnchor(backup);
@@ -232,7 +232,7 @@ partial class PulseWindow {
             anchorX=.18;anchorY=.27;
             ArrangeHome(a);await Task.Delay(180);
             var home=SurfaceBounds();
-            var host=new Window{Title="Pulse · 光标测试",ShowInTaskbar=false,WindowStyle=WindowStyle.None,
+            var host=new Window{Title="Puppy · 光标测试",ShowInTaskbar=false,WindowStyle=WindowStyle.None,
                 ResizeMode=ResizeMode.NoResize,Left=home.Left+15,Top=home.Top+3,Width=150,Height=36};
             host.Show();host.Activate();
             bool created=false;

@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from pulse import Monitor, main
 from pulse_attention import read_questions
-from pulse_projects import load_filters, load_selection, project_key, save_selection, within_days
+from pulse_projects import load_filters, load_selection, project_key, save_selection, selection_path, within_days
 
 
 ALPHA = r"D:\work\alpha\atlas"
@@ -36,6 +36,18 @@ class TemporaryHome(unittest.TestCase):
 
 
 class ProjectSelection(TemporaryHome):
+    def test_windows_profile_uses_puppy_and_recognizes_existing_pulse(self):
+        with patch.dict("os.environ", LOCALAPPDATA=str(self.home)), patch("pulse_projects.sys") as platform:
+            platform.platform = "win32"
+            current = self.home / "Puppy" / "projects.json"
+            self.assertEqual(selection_path(), current)
+            legacy = self.home / "Pulse" / "projects.json"
+            save_selection(legacy, keys(ALPHA))
+            self.assertEqual(load_selection(selection_path()), keys(ALPHA))
+            save_selection(current, keys(BETA))
+            self.assertEqual(load_selection(selection_path()), keys(BETA))
+            self.assertEqual(load_selection(legacy), keys(ALPHA))
+
     def test_windows_path_aliases_and_independent_same_named_roots(self):
         key = project_key(ALPHA)
         self.assertRegex(key, r"^[0-9a-fA-F]{64}$")

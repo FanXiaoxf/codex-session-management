@@ -65,7 +65,7 @@ class Review:
 
 def show_request(root, review, done):
     window = tk.Toplevel(root)
-    window.title("Pulse · Codex 隔离线程")
+    window.title("Puppy · Codex 隔离线程")
     window.attributes("-topmost", True)
     window.configure(bg="white")
     scale = window.winfo_fpixels("1i") / 96

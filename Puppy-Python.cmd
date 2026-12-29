@@ -15,14 +15,14 @@ exit /b %errorlevel%
 :gui
 for %%P in ("%PULSE_PYTHON%") do set "PULSE_PYTHONW=%%~dpPpythonw.exe"
 if not exist "%PULSE_PYTHONW%" (
-    echo Pulse needs pythonw.exe alongside the Python 3.12 interpreter. 1>&2
+    echo Puppy needs pythonw.exe alongside the Python 3.12 interpreter. 1>&2
     exit /b 1
 )
 start "" "%PULSE_PYTHONW%" -B "%~dp0pulse.py"
 exit /b %errorlevel%
 
 :missing
-echo Pulse requires Python 3.12. Create a 3.12 environment in the project directory. 1>&2
+echo Puppy requires Python 3.12. Create a 3.12 environment in the project directory. 1>&2
 echo   uv venv --python 3.12 .venv 1>&2
 echo   or py -3.12 -m venv .venv 1>&2
 exit /b 1

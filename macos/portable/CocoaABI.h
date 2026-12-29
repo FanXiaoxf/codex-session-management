@@ -1,5 +1,5 @@
 // Declarations for cross-compiling without Apple's SDK. When the SDK is
-// available, Pulse.m imports the platform headers instead.
+// available, Puppy.m imports the platform headers instead.
 #include <objc/NSObject.h>
 typedef struct { double x, y; } NSPoint;
 typedef struct { double width, height; } NSSize;

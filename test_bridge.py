@@ -392,7 +392,7 @@ class BridgeTests(unittest.TestCase):
         self.assertGreaterEqual(len(sink.getvalue().splitlines()), 2)
 
     def pipe_settings(self):
-        # Keep both the Codex indexes and platform-specific Pulse preferences isolated.
+        # Keep both the Codex indexes and platform-specific Puppy preferences isolated.
         home = str(self.monitor.home)
         return dict(cwd=Path(__file__).resolve().parent,
                     env=dict(os.environ, CODEX_HOME=home, LOCALAPPDATA=home,

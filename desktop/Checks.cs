@@ -11,7 +11,7 @@ using System.Windows.Automation;
 using System.Collections.Generic;
 using System.Web.Script.Serialization;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     // Preview mode runs without starting the backend. Never render private sessions to disk.
     readonly List<string> operations = new List<string>();
     void Simulate(object value) {
@@ -57,11 +57,14 @@ partial class PulseWindow {
         UpdateLayout();
         if(state=="light" || state=="dark")
             Expect(Walk<Image>(browseHeader).Any(i=>i.Source==headerIcon && i.IsVisible && i.ActualWidth>0),"header app icon");
-        double w=compact?IslandWidth+Pad*2:Width,h=compact?IslandHeight+Pad*2:Height;
+        var crop=new Rect(shell.TranslatePoint(new Point(),stage),shell.RenderSize);
+        if(capsulePuppy!=null)crop.Union(new Rect(capsulePuppy.TranslatePoint(new Point(),stage),capsulePuppy.RenderSize));
+        crop.Inflate(Pad,Pad);
+        double w=crop.Width,h=crop.Height;
         var visual=new DrawingVisual();
         using(var context=visual.RenderOpen()){
             context.DrawRectangle(new VisualBrush(stage){ViewboxUnits=BrushMappingMode.Absolute,
-                Viewbox=new Rect(Width-w,0,w,h),Stretch=Stretch.Fill},
+                Viewbox=crop,Stretch=Stretch.Fill},
                 null,new Rect(0,0,w,h));
         }
         var bmp=new RenderTargetBitmap((int)(w*2),(int)(h*2),192,192,PixelFormats.Pbgra32);
@@ -171,6 +174,19 @@ partial class PulseWindow {
             demo.alerts=new[]{new Alert{id=demo.rows[0].id,token=demo.rows[0].token}};
             Receive(demo);UpdateLayout();
             Expect(Math.Abs(shell.ActualHeight-CardH*CapsuleScale)<1,"scaled alert");
+            await Task.Delay(65);
+            UpdateLayout();
+            Expect(capsulePuppy!=null && capsulePuppy.Scene==Pose.Letter && !capsulePuppy.HasAnimatedProperties,
+                "reduced motion keeps the heart visible without animation");
+            var dogBounds=new Rect(capsulePuppy.TranslatePoint(new Point(),stage),capsulePuppy.RenderSize);
+            var cardBounds=new Rect(shell.TranslatePoint(new Point(),stage),shell.RenderSize);
+            Expect(new Rect(stage.RenderSize).Contains(dogBounds) && dogBounds.Top<cardBounds.Top &&
+                dogBounds.Bottom>cardBounds.Top && dogBounds.Bottom<cardBounds.Top+21*CapsuleScale &&
+                Math.Abs(dogBounds.Left+dogBounds.Width/2-cardBounds.Left-cardBounds.Width/2)<1.5 &&
+                SurfaceBounds().Top-WorkArea().Top+Canvas.GetTop(capsulePuppy)>=0,
+                "top-docked puppy sits on the card at "+percent);
+            TouchSpot(Spot.Envelope,64,83);
+            Expect(!capsulePuppy.HasAnimatedProperties,"static reaction with reduced motion");
             if(percent==120)Save("large-alert");
             demo.alerts=new Alert[0];Receive(demo);
             Toggle(false);
@@ -185,6 +201,7 @@ partial class PulseWindow {
             await Task.Delay(470);
             Save("light");
             await CheckHeaderMail(demo);
+            await CheckPuppies(demo);
             var previous=sections[3].Child;
             ClickControl("待处理");await Task.Delay(270);
             Expect(selectedTab==1 && list.ExtentHeight<=list.ViewportHeight+1,"filter");
@@ -300,7 +317,7 @@ partial class PulseWindow {
             reduced=false;
             Toggle(false);
             await RecordMotion();
-            File.WriteAllText(Report,"PASS preview, header mail motion, search, pins, capsule controls, project and day filters, notifications, quiet timer, shortcut settings, scaling, theme, privacy, alert, reduce motion. Mid width="+partial);
+            File.WriteAllText(Report,"PASS preview, header mail motion, puppy scenes, search, pins, capsule controls, project and day filters, notifications, quiet timer, shortcut settings, scaling, theme, privacy, alert, reduce motion. Mid width="+partial);
             Application.Current.Shutdown(0);
         } catch(Exception e){File.WriteAllText(Report,e.ToString());Application.Current.Shutdown(1);}
     }

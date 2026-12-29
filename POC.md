@@ -1,4 +1,4 @@
-# Pulse 本机验证报告
+# Puppy 本机验证报告
 
 当前复测使用项目内的 Python 3.12，环境准备见[源码版说明](README.md#源码版)。下文的历史记录保留当时的版本。
 
@@ -6,7 +6,7 @@
 
 在主屏 1920 × 1200（125%）、右侧副屏 1920 × 1080（100%）上复测。修复前，读取副屏右下角的定位记录后，胶囊会留在主屏右下角。现在按松手时鼠标所在的屏幕定位，跨屏时按新屏幕的缩放比例重新计算位置。向上拖动胶囊时，透明窗口的顶部可以越过工作区上沿。
 
-`.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --check-dock` 遍历已连接的显示器。测试把一系列屏幕坐标传入拖动和松手逻辑，通过 WPF 窗口读取实际位置，不移动用户的鼠标。两屏交界处松手、从底部竖直上移、面板跨屏、四角吸附、展开后收起、位置恢复和输入光标避让均通过。左侧和上方负坐标布局另用几何测试覆盖。
+`.\Puppy-Python.cmd -B -X utf8 pulse_desktop.py --check-dock` 遍历已连接的显示器。测试把一系列屏幕坐标传入拖动和松手逻辑，通过 WPF 窗口读取实际位置，不移动用户的鼠标。两屏交界处松手、从底部竖直上移、面板跨屏、四角吸附、展开后收起、位置恢复和输入光标避让均通过。左侧和上方负坐标布局另用几何测试覆盖。
 
 ## Windows 浮窗偏好与启动方式
 
@@ -14,13 +14,13 @@
 
 用独立的临时配置目录和临时快捷方式目录连续启动四次，验证保存偏好、按胶囊启动、按托盘启动、按面板启动和移除快捷方式。同名无关文件保留原样。快捷键使用 Windows 注册接口测试冲突，显示和隐藏通过窗口消息处理函数验证。没有重启 Windows，也没有更改实际启动文件夹。
 
-当前用户在「开机自启动」中选定模式后，启动文件夹内的 `Pulse - Codex.lnk` 通过 `pythonw.exe` 运行本项目的 `pulse_desktop.py`。其他偏好写入 `%LOCALAPPDATA%\Pulse\appearance.txt`。勿扰使用到期时间或手动关闭标记，快捷键仅保存指定的字母或数字键码。
+当前用户在「开机自启动」中选定模式后，启动文件夹内的 `Puppy - Codex.lnk` 通过 `pythonw.exe` 运行本项目的 `pulse_desktop.py`。其他偏好写入 `%LOCALAPPDATA%\Puppy\appearance.txt`。勿扰使用到期时间或手动关闭标记，快捷键仅保存指定的字母或数字键码。
 
 ## 0.6 胶囊与双屏实测
 
 2026-12-28 在 Windows 11 本机运行。收起时胶囊尺寸为 204 × 46，收到提醒后延展到 322 × 142，约 345 毫秒内轻微回弹并停稳。提醒呼吸两次后保留状态色，开启「减少动态效果」时直接显示静态状态。切换到下一条时只切换内容。
 
-靠近工作区边界 32 个逻辑像素内松手时吸附，留出 12 个逻辑像素。按 Alt 松手可跳过吸附，仍保留安全边距。`%LOCALAPPDATA%\Pulse\anchor.txt` 只保存相对坐标、显示器内一个定位点和收起状态。临时避让不写入该文件。根据可见浮窗中心选择显示器，避免把透明窗口的空白区域当成用户拖放的位置。
+靠近工作区边界 32 个逻辑像素内松手时吸附，留出 12 个逻辑像素。按 Alt 松手可跳过吸附，仍保留安全边距。`%LOCALAPPDATA%\Puppy\anchor.txt` 只保存相对坐标、显示器内一个定位点和收起状态。临时避让不写入该文件。根据可见浮窗中心选择显示器，避免把透明窗口的空白区域当成用户拖放的位置。
 
 收起时每 450 毫秒检查一次前台 Win32 输入光标的位置。胶囊被鼠标指向、正在拖动或鼠标按下时暂停移动。连续三次检测到遮挡解除后归位。只读取光标几何位置，不读取按键或输入内容。自绘编辑器没有向 Windows 提供原生光标时，只做屏幕边界和任务栏避让。
 
@@ -34,9 +34,9 @@
 
 真实提问使用 WPF 按钮自动化，核对官方 Codex 新增路由日志中的窗口和会话 ID。真实测试发现首个绘制回调耗时 121.6 毫秒，随后将隐藏列表更新延后至提醒展开完成，并复用未变化的行。最终以 23 行示例数据复测，待回复、待审批、本轮结束首次绘制分别为 20.9、41.5 和 12.6 毫秒。这三项来自受控样例，不代表第二次真实提问。未再次触发真实审批或真实结束。绘制回调只能表示界面线程的响应情况。
 
-- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --check-dock` 在真实工作区执行定位与光标测试，不保存布局。
-- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --profile-island` 使用独立示例测量三类提醒的首帧与绘制间隔，不连接会话后端。
-- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --preview` 测试示例卡片并导出预览。下方 0.5.1 所列的真实会话测试命令仍适用。
+- `.\Puppy-Python.cmd -B -X utf8 pulse_desktop.py --check-dock` 在真实工作区执行定位与光标测试，不保存布局。
+- `.\Puppy-Python.cmd -B -X utf8 pulse_desktop.py --profile-island` 使用独立示例测量三类提醒的首帧与绘制间隔，不连接会话后端。
+- `.\Puppy-Python.cmd -B -X utf8 pulse_desktop.py --preview` 测试示例卡片并导出预览。下方 0.5.1 所列的真实会话测试命令仍适用。
 
 ## 0.5.1 交互与提醒实测
 
@@ -52,14 +52,14 @@
 
 本次真实待回复请求从本地记录创建到浮窗卡片基本展开耗时 431 毫秒。先打开一条已读且已结束的对照会话，检查提醒卡片可见、启用且能命中，再用 WPF 自动化调用该卡片的按钮。959 毫秒内从官方桌面新增日志确认，同一窗口从对照会话返回目标会话，完整会话 ID 匹配。点击后仍保留提醒。用户亲自回答后，按同一问题标识匹配回复，约 1031 毫秒后提醒清除且胶囊收起。该次只验证了待回复，未触发新的人工审批或任务结束。单次延迟包含采样误差，后台常规轮询间隔为 1.5 秒。
 
-- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --profile-ui` 打开隐私实测窗口，三轮测量后退出，结果写入 `build/profile-ui.txt`。
-- `.\Pulse-Python.cmd -B -u -X utf8 verify_wpf_alert.py` 仅在需要真实跳转时手动运行。当前 Codex 会话及另一条已读结束会话需在监控范围内。出现 READY 后由当前会话发起新提问，等待自动跳回再作答。测试会短暂改变 Codex 活动会话，不会代答或修改审批策略。
+- `.\Puppy-Python.cmd -B -X utf8 pulse_desktop.py --profile-ui` 打开隐私实测窗口，三轮测量后退出，结果写入 `build/profile-ui.txt`。
+- `.\Puppy-Python.cmd -B -u -X utf8 verify_wpf_alert.py` 仅在需要真实跳转时手动运行。当前 Codex 会话及另一条已读结束会话需在监控范围内。出现 READY 后由当前会话发起新提问，等待自动跳回再作答。测试会短暂改变 Codex 活动会话，不会代答或修改审批策略。
 
 ## 0.5 桌面窗口
 
-2026-12-28 在 Windows 11 使用本机 .NET Framework WPF 与 Python 3.11 验证。新界面通过标准输入输出管道和监听进程交换数据，无需网络服务。首次启动使用 Windows 自带的 C# 编译器将 `desktop` 内的源码编译到 `build`。后续沿用同一版本。旧版 Tk 界面可通过 `.\Pulse-Python.cmd -B pulse.py --tk` 单独运行。
+2026-12-28 在 Windows 11 使用本机 .NET Framework WPF 与 Python 3.11 验证。新界面通过标准输入输出管道和监听进程交换数据，无需网络服务。首次启动使用 Windows 自带的 C# 编译器将 `desktop` 内的源码编译到 `build`。后续沿用同一版本。旧版 Tk 界面可通过 `.\Puppy-Python.cmd -B pulse.py --tk` 单独运行。
 
-双击 [Pulse.cmd](Pulse.cmd) 打开。点击右上角的文件夹选择项目，可按名称搜索。点击双箭头或按 Esc 收起，拖动胶囊或面板顶栏可移动。点胶囊上的数字切换对应状态，点箭头查看全部，右击打开选项。外观、关闭行为、后台通知模式和置顶会话 ID 保存在 `%LOCALAPPDATA%\Pulse\appearance.txt`，不保存会话标题、项目名或搜索内容。快捷键为 Ctrl+F 搜索会话、Ctrl+P 选项目、Ctrl+I 切换隐私、Ctrl+R 刷新。
+双击 [Puppy.cmd](Puppy.cmd) 打开。点击右上角的文件夹选择项目，可按名称搜索。点击双箭头或按 Esc 收起，拖动胶囊或面板顶栏可移动。点胶囊上的数字切换对应状态，点箭头查看全部，右击打开选项。外观、关闭行为、后台通知模式和置顶会话 ID 保存在 `%LOCALAPPDATA%\Puppy\appearance.txt`，不保存会话标题、项目名或搜索内容。快捷键为 Ctrl+F 搜索会话、Ctrl+P 选项目、Ctrl+I 切换隐私、Ctrl+R 刷新。
 
 点会话行右侧的图钉可切换置顶，最近置顶的会话排在最前面。同一条会话只计一次。隐私模式下，搜索和胶囊悬停预览使用屏幕上的会话及项目编号。
 
@@ -69,23 +69,23 @@
 
 ### 复测
 
-- `.\Pulse-Python.cmd -B -X utf8 -m unittest discover` 验证状态、项目、提醒以及跨进程通信。
-- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --preview` 使用示例会话测试窗口，并导出静态预览和动效。
-- `.\Pulse-Python.cmd -B -X utf8 pulse_desktop.py --check-live` 以隐私模式验证本机数据和窗口操作，仅读取，不触发真实跳转。
+- `.\Puppy-Python.cmd -B -X utf8 -m unittest discover` 验证状态、项目、提醒以及跨进程通信。
+- `.\Puppy-Python.cmd -B -X utf8 pulse_desktop.py --preview` 使用示例会话测试窗口，并导出静态预览和动效。
+- `.\Puppy-Python.cmd -B -X utf8 pulse_desktop.py --check-live` 以隐私模式验证本机数据和窗口操作，仅读取，不触发真实跳转。
 
 ## 旧版 Tk 基线
 
 2026-12-27　Windows 11　Python 3.11 / Tk 8.6　桌面内置 Codex 0.180.0-alpha.5.1
 
-**0.4.1 更新**　点击待审批、待回复或核实审批卡片后，提醒会保留到对应请求解除。详见[本机实时验证](ATTENTION.md)。悬浮胶囊和展开的列表都能主动显示所选项目的提醒。提醒保存在当前进程的内存中，退出 Pulse 后不再弹出。
+**0.4.1 更新**　点击待审批、待回复或核实审批卡片后，提醒会保留到对应请求解除。详见[本机实时验证](ATTENTION.md)。悬浮胶囊和展开的列表都能主动显示所选项目的提醒。提醒保存在当前进程的内存中，退出 Puppy 后不再弹出。
 
 **0.3 更新**　右上角的「全部项目」支持多选。用本机 22 条真实会话验证时，14 种目录写法对应 13 个项目，其中一个目录同时出现了普通路径和带 `\\?\` 前缀的路径。临时勾选会话最多的两个项目后，列表与胶囊均只统计对应的 7 条会话。切回全部后恢复 22 条。
 
-**0.2 更新**　请先看[审批和补充信息专项实测](ATTENTION.md)。下文保留第一版的基线和对照实验。现已安装三项受信任的用户级 Hook，支持按问题 ID 配对异步回答。没有修改审批策略。可随时[卸载 Pulse 的 Hook](Uninstall-Pulse-Hooks.cmd)。
+**0.2 更新**　请先看[审批和补充信息专项实测](ATTENTION.md)。下文保留第一版的基线和对照实验。现已安装三项受信任的用户级 Hook，支持按问题 ID 配对异步回答。没有修改审批策略。可随时[卸载 Puppy 的 Hook](Uninstall-Puppy-Hooks.cmd)。
 
 ## 运行
 
-在本目录双击 **[Pulse.cmd](Pulse.cmd)**。也可以用 `.\Pulse-Python.cmd -B pulse.py` 查看控制台诊断。程序直接使用本机已有的 Python 标准库，不需要安装第三方包。窗口打开期间每 1.5 秒重新读取本地状态。关闭窗口即可停止监听。
+在本目录双击 **[Puppy.cmd](Puppy.cmd)**。也可以用 `.\Puppy-Python.cmd -B pulse.py` 查看控制台诊断。程序直接使用本机已有的 Python 标准库，不需要安装第三方包。窗口打开期间每 1.5 秒重新读取本地状态。关闭窗口即可停止监听。
 
 - 点击右上角「全部项目」，直接勾选想监控的项目，确认底部的项目和会话总数，点击「应用」。按 Esc 或点击「取消」放弃改动。选择「全选当前」后可以再取消少数项目，固定名单不会自动纳入将来新增的项目。重新勾选「全部项目」并应用，即可恢复自动纳入。
 - 选择状态过滤会话。按住鼠标时冻结行，松开在原行上才打开。打开只传已在目录中找到的本地线程 ID，无需凭标题猜测。
@@ -95,7 +95,7 @@
 
 ### 主动提醒
 
-1. 点击「收起」，保持 Pulse 运行。新提醒会从胶囊下方展开，显示状态、项目和会话名。点击卡片正文直接跳到该会话，点击上方的胶囊可查看全部列表。展开状态下同一张卡片位于状态栏上方。隐私模式会隐藏项目名和会话标题。
+1. 点击「收起」，保持 Puppy 运行。新提醒会从胶囊下方展开，显示状态、项目和会话名。点击卡片正文直接跳到该会话，点击上方的胶囊可查看全部列表。展开状态下同一张卡片位于状态栏上方。隐私模式会隐藏项目名和会话标题。
 2. 多条提醒按待审批、待回复、核实审批、失败、本轮结束或中断的顺序排列。「下一条」可循环查看。点击会话行或卡片只会清除已结束的提醒，待处理的请求仍会显示。点击 × 可手动收起当前提醒。以上操作都不会批准请求或回答问题。若 Windows 拒绝打开，卡片会显示重试入口。
 3. 首次加载和新增监控范围时跳过历史结束记录，保留仍在等待处理的请求。同一会话只显示一条提醒。请求解决、任务进入下一轮或项目移出范围时，旧提醒会自动撤下。刷新间隔约 1.5 秒，极短的状态变化可能在两次刷新间发生。
 4. 「权限检查」不会弹出。只有明确的审批请求会显示「待审批」。仅有 Hook 线索时提示「核实审批」。本机默认控制通道受限，请继续保留 Codex 原生审批通知。补充信息提醒依赖结构化提问或实时输入请求，普通文本中的问句不会触发。
@@ -104,7 +104,7 @@
 
 ### 项目范围
 
-Pulse 按本地会话的工作目录分组。同名目录用编号和父目录区分。选择器会列出有本机未归档会话的项目，已选项目临时没有会话时保留选择。设置保存在 `%LOCALAPPDATA%\Pulse\projects.json`，包含版本号、路径摘要或全部项目标记，以及可选的天数上限 `max_days`。设置损坏时暂停显示会话，重新选择并应用即可恢复。
+Puppy 按本地会话的工作目录分组。同名目录用编号和父目录区分。选择器会列出有本机未归档会话的项目，已选项目临时没有会话时保留选择。设置保存在 `%LOCALAPPDATA%\Puppy\projects.json`，包含版本号、路径摘要或全部项目标记，以及可选的天数上限 `max_days`。设置损坏时暂停显示会话，重新选择并应用即可恢复。
 
 「会话时间」按最后更新时间滚动筛选，每天按 24 小时计算。默认不限，旧配置仍然有效。恰好到达时间边界或更新时间未知的会话继续显示。勾选「始终显示待处理和运行中的会话」会在 `projects.json` 记录 `keep_active`，这两类会话及其提醒和计数不受天数限制。项目选择器各行显示项目会话总数，底部按草稿条件估算会话数。尚未监控的项目只按目录更新时间估算，应用后才读取轮次和核对状态。
 
@@ -125,7 +125,7 @@ Pulse 按本地会话的工作目录分组。同名目录用编号和父目录�
 
 ### 会话与状态
 
-运行时以 `CODEX_HOME` 或 `%USERPROFILE%\.codex` 为根目录。连接使用 `mode=ro` 和 `PRAGMA query_only=ON`，保留对 WAL 中最新事务的可见性。Pulse 不写 Codex 数据库，不添加开机启动项。0.2 的 Hook 单独写入自己的事件缓存。下列数据库属于本机版本内部结构，升级后需重新核对。
+运行时以 `CODEX_HOME` 或 `%USERPROFILE%\.codex` 为根目录。连接使用 `mode=ro` 和 `PRAGMA query_only=ON`，保留对 WAL 中最新事务的可见性。Puppy 不写 Codex 数据库，不添加开机启动项。0.2 的 Hook 单独写入自己的事件缓存。下列数据库属于本机版本内部结构，升级后需重新核对。
 
 1. `sqlite/codex.db` 的 `local_thread_catalog` 提供本机线程和标题，和 `state_5.sqlite` 的未归档主线程取交集。当前安装的桌面会话来源标记为 `vscode`，通过目录和 originator 再过滤。
 2. `thread_history_1.sqlite` 的 `thread_turns` 以 `rollout_ordinal` 排序，区分 `completed`、`interrupted`、`failed` 和 `inProgress`。运行时交叉检查 `active_chat_turns` 及当前日志的修改时间。只有近期活动时显示推断，缺少证据时显示待核实。静默不会变成成功。轮询可能漏掉两次刷新间的快速过渡。
@@ -160,14 +160,14 @@ Windows 接收 [本地会话深链](https://learn.chatgpt.com/docs/reference/com
 ## 复测命令
 
 ```powershell
-.\Pulse-Python.cmd -B pulse.py --summary
-.\Pulse-Python.cmd -B pulse.py --watch 60
-.\Pulse-Python.cmd -B pulse.py --watch 60 --include-workers
-.\Pulse-Python.cmd -B pulse.py --check-proxy
-.\Pulse-Python.cmd -B pulse.py --probe-approval
-.\Pulse-Python.cmd -B -X utf8 -m unittest discover -v
-.\Pulse-Python.cmd -B -X utf8 check_alert_window.py
-.\Pulse-Python.cmd -B -X utf8 check_window.py
+.\Puppy-Python.cmd -B pulse.py --summary
+.\Puppy-Python.cmd -B pulse.py --watch 60
+.\Puppy-Python.cmd -B pulse.py --watch 60 --include-workers
+.\Puppy-Python.cmd -B pulse.py --check-proxy
+.\Puppy-Python.cmd -B pulse.py --probe-approval
+.\Puppy-Python.cmd -B -X utf8 -m unittest discover -v
+.\Puppy-Python.cmd -B -X utf8 check_alert_window.py
+.\Puppy-Python.cmd -B -X utf8 check_window.py
 ```
 
-`--check-proxy` 返回码 2 表示没有匹配的活动实例或控制通道不可用。单元测试使用合成目录和 ID，51 项通过。窗口测试使用临时设置，以隐私模式读取真实条目，验证项目多选、计数、收起与恢复、重开窗口和隔离审批按钮。行点击只验证回调，系统跳转由单独的往返实验完成。需要复测真实跳转时运行 `.\Pulse-Python.cmd -B verify_jump.py <目标线程ID> <返回线程ID>`，将两个占位符换为实际 UUID。也可在已设置 `CODEX_THREAD_ID` 的本地 Codex 会话中运行 `.\Pulse-Python.cmd -B check_alert_jump.py`，自动回放已读任务结束并点击卡片。这两条命令都会切换两次桌面会话。
+`--check-proxy` 返回码 2 表示没有匹配的活动实例或控制通道不可用。单元测试使用合成目录和 ID，51 项通过。窗口测试使用临时设置，以隐私模式读取真实条目，验证项目多选、计数、收起与恢复、重开窗口和隔离审批按钮。行点击只验证回调，系统跳转由单独的往返实验完成。需要复测真实跳转时运行 `.\Puppy-Python.cmd -B verify_jump.py <目标线程ID> <返回线程ID>`，将两个占位符换为实际 UUID。也可在已设置 `CODEX_THREAD_ID` 的本地 Codex 会话中运行 `.\Puppy-Python.cmd -B check_alert_jump.py`，自动回放已读任务结束并点击卡片。这两条命令都会切换两次桌面会话。

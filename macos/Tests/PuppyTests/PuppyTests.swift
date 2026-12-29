@@ -1,8 +1,8 @@
 import Foundation
 import XCTest
-@testable import PulseCore
+@testable import PuppyCore
 
-final class PulseTests: XCTestCase {
+final class PuppyTests: XCTestCase {
     private let line = """
     {"type":"snapshot","selected":null,"projects":[
       {"key":"a","label":"示例","count":1,"hint":""},

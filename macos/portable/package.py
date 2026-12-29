@@ -21,10 +21,10 @@ sys.path.insert(0, str(ROOT))
 from macos.build import BACKEND, IDENTIFIER
 
 BUILD = ROOT / "build"
-RELEASE = "Pulse-0.7.0-macOS-Universal.zip"
+RELEASE = "Puppy-0.7.0-macOS-Universal.zip"
 RUNTIMES = {a: BUILD / "mac-python" / f"cpython-3.12.13-macos-{a}-none" for a in ARCHES}
-BINARY = "Contents/MacOS/Pulse"
-WORKER = "Contents/Helpers/PulseMonitor"
+BINARY = "Contents/MacOS/Puppy"
+WORKER = "Contents/Helpers/PuppyMonitor"
 ICONS = ROOT / "design/Pulse-Puppy/B-Letter.png"
 
 
@@ -42,7 +42,7 @@ def standard_library(output):
 
 
 def assemble(temp):
-    app = temp / "Pulse.app"
+    app = temp / "Puppy.app"
     resources = app / "Contents/Resources"
     backend = resources / "backend"
     ui = resources / "ui"
@@ -53,7 +53,7 @@ def assemble(temp):
     for name in ("index.html", "pulse.css", "pulse.js"):
         shutil.copyfile(HERE / "ui" / name, ui / name)
     with Image.open(ICONS) as icon:
-        icon.save(resources / "Pulse.icns", format="ICNS")
+        icon.save(resources / "Puppy.icns", format="ICNS")
         icon.resize((128, 128), Image.Resampling.LANCZOS).save(ui / "puppy.png")
     standard_library(resources / "lib/python312.zip")
     shutil.copyfile(RUNTIMES["aarch64"] / "lib/python3.12/LICENSE.txt", resources / "Python-License.txt")
@@ -63,8 +63,8 @@ def assemble(temp):
         out.parent.mkdir()
         out.write_bytes(data)
         out.chmod(0o755)
-    info = dict(CFBundleIdentifier=IDENTIFIER, CFBundleName="Pulse", CFBundleDisplayName="Pulse",
-                CFBundleExecutable="Pulse", CFBundlePackageType="APPL", CFBundleIconFile="Pulse.icns",
+    info = dict(CFBundleIdentifier=IDENTIFIER, CFBundleName="Puppy", CFBundleDisplayName="Puppy",
+                CFBundleExecutable="Puppy", CFBundlePackageType="APPL", CFBundleIconFile="Puppy.icns",
                 CFBundleShortVersionString="0.7.0", CFBundleVersion="3", LSMinimumSystemVersion="13.0",
                 LSUIElement=True, NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 CFBundleDevelopmentRegion="zh-Hans")
@@ -85,7 +85,7 @@ def distribute(app, dest):
                 continue
             relative = path.relative_to(app).as_posix()
             mode = 0o755 if relative in (BINARY, WORKER) else 0o644
-            add(archive, "Pulse.app/" + relative, path.read_bytes(), mode)
+            add(archive, "Puppy.app/" + relative, path.read_bytes(), mode)
         add(archive, "使用说明.txt", (HERE / "使用说明.txt").read_bytes())
 
 

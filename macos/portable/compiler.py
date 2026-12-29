@@ -27,7 +27,7 @@ def universal(slices):
 
 
 def stubs(folder):
-    # Link only the public classes referenced directly by Pulse. The actual
+    # Link only the public classes referenced directly by Puppy. The actual
     # implementations come from the frameworks installed on the recipient's Mac.
     classes = {
         "AppKit": "NSApplication NSColor NSImage NSMenu NSPanel NSScreen NSStatusBar",
@@ -67,7 +67,7 @@ def compile_gui(folder):
         exe = folder / arch
         subprocess.run([ZIG, "clang", f"--target={clang_arch}-apple-macosx13.0", "-nostdinc",
                         "-isystem", LIB / "include", "-isystem", LIB / "libc/include/any-macos-any",
-                        "-fblocks", "-fobjc-arc", "-Wall", "-Werror", "-O2", "-c", HERE / "Pulse.m",
+                        "-fblocks", "-fobjc-arc", "-Wall", "-Werror", "-O2", "-c", HERE / "Puppy.m",
                         "-o", obj], check=True, env=env)
         subprocess.run([ZIG, "build-exe", "-target", f"{arch}-macos.13.0", obj, *libraries,
                         "-lc", "-O", "ReleaseSmall", "-fno-compiler-rt", "-headerpad", "1000",

@@ -5,22 +5,24 @@ using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 
-[assembly: AssemblyProduct("Pulse")]
-[assembly: AssemblyTitle("Pulse · 会话浮窗")]
+[assembly: AssemblyProduct("Puppy")]
+[assembly: AssemblyTitle("Puppy · 会话浮窗")]
 [assembly: AssemblyVersion("0.7.0.0")]
 // The in-box csc build has no project file to opt WPF into per-monitor DPI.
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
-partial class PulseWindow {
-    const string RuntimePrefix="Pulse.Runtime.";
-    static readonly string runtimeResource=typeof(PulseWindow).Assembly.GetManifestResourceNames()
+partial class PuppyWindow {
+    const string RuntimePrefix="Puppy.Runtime.";
+    static readonly string runtimeResource=typeof(PuppyWindow).Assembly.GetManifestResourceNames()
         .SingleOrDefault(name=>name.StartsWith(RuntimePrefix,StringComparison.Ordinal));
     static bool Portable { get { return runtimeResource!=null; } }
     static string DataFolder {
         get {
             string local=Environment.GetEnvironmentVariable("LOCALAPPDATA");
             if(String.IsNullOrEmpty(local))local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return Path.Combine(local,"Pulse");
+            // Keep the shell, portable cache and Python bridge on the same profile.
+            string current=Path.Combine(local,"Puppy"), legacy=Path.Combine(local,"Pulse");
+            return !Directory.Exists(current) && Directory.Exists(legacy)?legacy:current;
         }
     }
 
@@ -59,7 +61,7 @@ partial class PulseWindow {
         string key=runtimeResource.Substring(RuntimePrefix.Length,20);
         string folder=Path.Combine(DataFolder,"runtime",key);
         Directory.CreateDirectory(folder);
-        using(var stream=typeof(PulseWindow).Assembly.GetManifestResourceStream(runtimeResource))
+        using(var stream=typeof(PuppyWindow).Assembly.GetManifestResourceStream(runtimeResource))
         using(var zip=new ZipArchive(stream,ZipArchiveMode.Read))
         using(var manifest=new StreamReader(zip.GetEntry("SHA256SUMS").Open())){
             string line;

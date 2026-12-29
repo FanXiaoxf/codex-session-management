@@ -8,10 +8,10 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Threading.Tasks;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     async void VerifyCycle(){
         try {
-            Title="Pulse · 实测 0.6";
+            Title="Puppy · 实测 0.6";
             string folder=Environment.GetEnvironmentVariable("PULSE_CHECK_DIR");
             string target=Environment.GetEnvironmentVariable("PULSE_VERIFY_THREAD");
             bool manual=target=="manual";

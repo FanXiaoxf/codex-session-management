@@ -1,4 +1,4 @@
-"""Exercise the built Pulse executable and its bundled bridge using synthetic data."""
+"""Exercise the built Puppy executable and its bundled bridge using synthetic data."""
 from contextlib import closing
 import json
 import os
@@ -56,13 +56,13 @@ def _fixture(home: Path) -> dict[str, str]:
 
 
 def check(app: Path) -> None:
-    binary = app.resolve() / "Contents/MacOS/Pulse"
-    with tempfile.TemporaryDirectory(prefix="Pulse smoke ") as directory:
+    binary = app.resolve() / "Contents/MacOS/Puppy"
+    with tempfile.TemporaryDirectory(prefix="Puppy smoke ") as directory:
         home = Path(directory).resolve()
         # Inherit output streams so a failed Swift assertion remains visible in build logs.
         subprocess.run([binary, "--smoke-test"], cwd=home, env=_fixture(home),
                        stdin=subprocess.DEVNULL, timeout=30, check=True)
-        prefs = home / "Library/Application Support/Pulse/projects.json"
+        prefs = home / "Library/Application Support/Puppy/projects.json"
         if json.loads(prefs.read_text(encoding="utf-8")) != {"version": 1, "projects": None}:
             raise RuntimeError("冒烟测试未恢复全部项目")
 
@@ -70,5 +70,5 @@ def check(app: Path) -> None:
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("app", type=Path, help="Path to Pulse.app")
+    parser.add_argument("app", type=Path, help="Path to Puppy.app")
     check(parser.parse_args().app)

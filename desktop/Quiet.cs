@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Threading;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     // -1 means until explicitly disabled. Positive values are UTC Unix seconds.
     long quietUntil;
     readonly DispatcherTimer quietTimer=new DispatcherTimer();
@@ -30,7 +30,10 @@ partial class PulseWindow {
     }
     void SetQuiet(int minutes){
         quietUntil=minutes>0?Now+minutes*60L:minutes;
-        if(Muted)headerMail.Stop();
+        if(Muted){
+            headerMail.Stop();
+            if(emptyPuppy!=null)emptyPuppy.Stop();
+        }
         ScheduleQuietEnd();
         if(background)UpdateTray();
         else {
@@ -42,7 +45,7 @@ partial class PulseWindow {
     void QuietOptions(){
         int[] values={0,30,60,-1};
         ChoicePage("勿扰模式",new[]{"关闭勿扰","30 分钟","1 小时","直到手动关闭"},
-            new[]{"按原设置显示提醒","暂时静音，半小时后自动恢复","暂时静音，一小时后自动恢复","保持静音，重启 Pulse 后仍有效"},
+            new[]{"按原设置显示提醒","暂时静音，半小时后自动恢复","暂时静音，一小时后自动恢复","保持静音，重启 Puppy 后仍有效"},
             !Muted?0:quietUntil==-1?3:-1,i=>SetQuiet(values[i]),
             (Muted?QuietLabel+"。":"")+"勿扰期间暂停胶囊提醒和系统通知，会话列表与数量继续更新。结束后不会补发系统通知。");
         sheet.Tag=(Action)Settings;

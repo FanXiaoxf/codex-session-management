@@ -1,4 +1,4 @@
-# Pulse · Codex、DSH 和 WorkBuddy 会话浮窗
+# Puppy · Codex、DSH 和 WorkBuddy 会话浮窗
 
 在 [GitHub Releases](https://github.com/FanXiaoxf/codex-session-management/releases) 下载已发布的便携版。下文介绍 0.7.0 源码版，使用多来源功能前请核对下载的版本号。
 
@@ -12,17 +12,19 @@
 | DSH（DeepSeek Harness） | `~/.dsh/storages` 中的会话索引和归档清单。识别未答问题、运行中和本轮结束，排除子任务和空白会话 | 唤起 DSH 主窗口，需手动选择会话 |
 | WorkBuddy | `~/.workbuddy/workbuddy.db` 的本机任务。排除已删除、归档、隐藏和后台自动化记录。`pending` 显示为「待确认」 | 请求打开对应聊天 |
 
-Pulse 只读启用来源的本机索引，不会把聊天复制到其他客户端。相同工作目录合并为一个项目。每条会话保留自己的来源、置顶和提醒。DSH 的「本轮结束」表示该轮已关闭，无法区分成功和中断。DSH 和 WorkBuddy 的运行状态超过 30 分钟没有更新时显示「待核实」。客户端版本和本机协议注册会影响状态识别与跳转。
+Puppy 只读启用来源的本机索引，不会把聊天复制到其他客户端。相同工作目录合并为一个项目。每条会话保留自己的来源、置顶和提醒。DSH 的「本轮结束」表示该轮已关闭，无法区分成功和中断。DSH 和 WorkBuddy 的运行状态超过 30 分钟没有更新时显示「待核实」。客户端版本和本机协议注册会影响状态识别与跳转。
 
 Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口点顶部「来源」。SwiftUI 预览版在「… → 会话来源」逐项开关。也可退出浮窗，运行 `python -B pulse.py --set-sources Codex DSH WorkBuddy` 后重开。保留命令中需要的来源即可，`python -B pulse.py --summary` 可查看筛选后的脱敏统计。
 
-来源选择只保存名称，存放在 Windows 的 `%LOCALAPPDATA%\Pulse\sources.json` 或 Mac 的 `~/Library/Application Support/Pulse/sources.json`，与项目范围分开。Pulse 支持用 `CODEX_HOME`、`DSH_HOME`、`WORKBUDDY_HOME` 指定各客户端的数据根目录。
+来源选择只保存名称，存放在 Windows 的 `%LOCALAPPDATA%\Puppy\sources.json` 或 Mac 的 `~/Library/Application Support/Puppy/sources.json`，与项目范围分开。Puppy 支持用 `CODEX_HOME`、`DSH_HOME`、`WORKBUDDY_HOME` 指定各客户端的数据根目录。
+
+从 Pulse 升级时，如果还没有 `Puppy` 数据目录，程序会继续使用原来的 `Pulse` 目录。请保留该目录中的设置和缓存。两个目录都存在时，程序优先使用 `Puppy`。
 
 [查看来源选择页](design/pulse-07-sources.png) · [查看混合会话列表示例](design/pulse-07-list.png)
 
 ## macOS
 
-**macOS 通用预览版**　按[打包说明](macos/portable/README.md)构建 `dist/Pulse-0.7.0-macOS-Universal.zip`，在 Mac 上解压，将 `Pulse.app` 拖到「应用程序」，双击打开。适用于 macOS 13+ 的 Apple 芯片和 Intel 机型，已内置 Python。采用 AppKit 和 WebKit，在 Windows 上交叉构建，只有临时签名，未经 Apple 公证或 Mac 实机验证。详见[使用说明](macos/portable/使用说明.txt)。
+**macOS 通用预览版**　按[打包说明](macos/portable/README.md)构建 `dist/Puppy-0.7.0-macOS-Universal.zip`，在 Mac 上解压，将 `Puppy.app` 拖到「应用程序」，双击打开。适用于 macOS 13+ 的 Apple 芯片和 Intel 机型，已内置 Python。采用 AppKit 和 WebKit，在 Windows 上交叉构建，只有临时签名，未经 Apple 公证或 Mac 实机验证。详见[使用说明](macos/portable/使用说明.txt)。
 
 另有 [SwiftUI 源码预览版](macos/README.md)，供在 Mac 上使用 Swift 5.9+ 和 Python 3.12 本地构建。
 
@@ -30,11 +32,11 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 
 ### 便携版 · Windows x64
 
-从源码构建后，可分享 `dist/Pulse-0.7.0-Windows-x64.zip`，也可单独使用 `dist/Pulse.exe`。收到压缩包后，请先解压，再双击 `Pulse.exe`，在「… → 会话来源」选择已使用的客户端。无需安装 Python，无需管理员权限。程序未签名，使用前请核实来源。
+从源码构建后，可分享 `dist/Puppy-0.7.0-Windows-x64.zip`，也可单独使用 `dist/Puppy.exe`。收到压缩包后，请先解压，再双击 `Puppy.exe`，在「… → 会话来源」选择已使用的客户端。无需安装 Python，无需管理员权限。程序未签名，使用前请核实来源。
 
-程序会使用接收者自己的本机会话和设置。首次启动时会将内置运行文件释放到 `%LOCALAPPDATA%\Pulse\runtime`，后续启动会校验和复用。开机自启动默认关闭，便携版开启后指向当前的 `Pulse.exe`。移动前请先关闭自启动。详见[便携版使用说明](windows/使用说明.txt)。
+程序会使用接收者自己的本机会话和设置。首次启动时会将内置运行文件释放到 `%LOCALAPPDATA%\Puppy\runtime`，后续启动会校验和复用。开机自启动默认关闭，便携版开启后指向当前的 `Puppy.exe`。移动前请先关闭自启动。详见[便携版使用说明](windows/使用说明.txt)。
 
-开发者可在 Windows 11 x64 项目目录运行 `.\Pulse-Python.cmd -B pack_windows.py --check` 生成上述两个文件。需要 Python 3.12 和系统自带的 .NET Framework 编译器。首次构建会下载并校验 [Python 3.12.10 官方 Windows x64 嵌入包](https://www.python.org/downloads/release/python-31210/)。离线构建可预先将 `python-3.12.10-embed-amd64.zip` 放入 `build` 目录。`--check` 会从分享包解压程序，用临时会话库验证浮窗和托盘，成功后写入 `dist`。
+开发者可在 Windows 11 x64 项目目录运行 `.\Puppy-Python.cmd -B pack_windows.py --check` 生成上述两个文件。需要 Python 3.12 和系统自带的 .NET Framework 编译器。首次构建会下载并校验 [Python 3.12.10 官方 Windows x64 嵌入包](https://www.python.org/downloads/release/python-31210/)。离线构建可预先将 `python-3.12.10-embed-amd64.zip` 放入 `build` 目录。`--check` 会从分享包解压程序，用临时会话库验证浮窗和托盘，成功后写入 `dist`。
 
 ### 源码版
 
@@ -43,15 +45,19 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 首次准备环境时，可在项目根目录运行 `uv venv --python 3.12 .venv`。如果已用 Windows Python 启动器安装了 3.12，也可以运行 `py -3.12 -m venv .venv`。无需更改系统默认 Python。用 PowerShell 在项目根目录检查版本并运行测试。
 
 ```powershell
-.\Pulse-Python.cmd --version
-.\Pulse-Python.cmd -B -X utf8 -m unittest discover -v
+.\Puppy-Python.cmd --version
+.\Puppy-Python.cmd -B -X utf8 -m unittest discover -v
 ```
 
-**官方桌面审批复测**　先在 Codex 显示本项目的普通聊天，双击 [Verify-Desktop-Approval.cmd](Verify-Desktop-Approval.cmd)。脚本会打开已有的「Pulse 人工审批实测」会话，等待你从该聊天发送只读指令。详见[步骤和验证边界](ATTENTION.md)。这条路径仍待真人完成验证。
+**官方桌面审批复测**　先在 Codex 显示本项目的普通聊天，双击 [Verify-Desktop-Approval.cmd](Verify-Desktop-Approval.cmd)。脚本会打开已有的「Puppy 人工审批实测」会话，等待你从该聊天发送只读指令。详见[步骤和验证边界](ATTENTION.md)。这条路径仍待真人完成验证。
 
-> **Pulse 0.7.0 · Windows 11 浮窗**　双击 [Pulse.cmd](Pulse.cmd)，点右上角「全部项目」，搜索并勾选项目，再点「应用」。双箭头或 Esc 将面板收成胶囊。点胶囊展开列表，拖动胶囊或面板顶部可上下左右移动。右下角「…」可以切换会话来源、深色外观、减少动态效果或退出。眼睛按钮隐藏项目和会话名。
+> **Puppy 0.7.0 · Windows 11 浮窗**　双击 [Puppy.cmd](Puppy.cmd)，点右上角「全部项目」，搜索并勾选项目，再点「应用」。双箭头或 Esc 将面板收成胶囊。点胶囊展开列表，拖动胶囊或面板顶部可上下左右移动。右下角「…」可以切换会话来源、深色外观、减少动态效果或退出。眼睛按钮隐藏项目和会话名。
 >
 > **标题栏小信封**　启动时如果面板已展开，或将鼠标移到左上角图标上，信封会露出一张爱心便笺。面板收到新提醒时，图标右上角会短暂弹出蓝点。开启「减少动态效果」或「勿扰模式」可暂停这两种动效。[查看动效预览](design/pulse-header.gif)
+>
+> **摸摸小白**　鼠标停在空闲胶囊上，小白会从正上方探头，两只爪子搭在胶囊边缘。把鼠标移到它身上，左右轻抚头顶或点一下，它会眯眼冒爱心。点左耳或右耳，它会歪头抖动对应的耳朵。点鼻子，它会吐舌头。点一只爪子，它会举起那只爪子露出肉垫。鼠标移开后小白会收回去。[查看摸头和点击效果](design/puppy-petting.gif)
+>
+> **小狗和提醒**　胶囊贴近屏幕顶端时会为小白留出空间。新提醒展开时，点蓝信封上的[粉色爱心便笺](design/pulse-puppy-letter.gif)会飘出两颗心。开启勿扰后，小白趴在胶囊上睡觉。打开「待处理」且没有待办时，小白和小金会一起出现。搜索无结果时，小白会举起放大镜。开启「减少动态效果」后，点击小白会短暂显示静态表情。
 >
 > **外观与位置**　右击胶囊或点面板右下角「…」，进入「外观与位置」。浮窗不透明度可选 70%、80%、90%、100%，胶囊有小、标准、大三档，提醒卡片随之缩放。设置即时生效并在重启后保留。深色外观、减少动态效果、提醒呼吸光、边缘磁吸和避让输入光标也在这里。
 >
@@ -67,7 +73,7 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 >
 > **隐藏旧会话**　点「全部项目」→「会话时间」，选择 1、3、7、30 天或输入 1–9999 天。默认按最后更新时间筛选所有状态。勾选「始终显示待处理和运行中的会话」可让这两类会话及提醒不受天数限制。底部可预览预计条数，新选项目会在应用后核对实际状态。点「应用」保存，选「不限」可恢复全部时间范围。
 >
-> **后台运行**　在 Windows 默认浮窗中点「…」→「后台运行」，即可隐藏浮窗和任务栏按钮。Pulse 会继续监听，新的提醒不会自动展开。将鼠标停在系统托盘的小狗信封图标上可查看待处理、运行中和提醒数量。单击图标或再次双击 `Pulse.cmd` 可恢复面板。右击托盘图标还可选择「显示胶囊」或「退出 Pulse」。
+> **后台运行**　在 Windows 默认浮窗中点「…」→「后台运行」，即可隐藏浮窗和任务栏按钮。Puppy 会继续监听，新的提醒不会自动展开。将鼠标停在系统托盘的小狗信封图标上可查看待处理、运行中和提醒数量。单击图标或再次双击 `Puppy.cmd` 可恢复面板。右击托盘图标还可选择「显示胶囊」或「退出 Puppy」。
 >
 > **后台通知**　点「…」→「后台通知」选择模式。默认「专注」只通知新出现的待审批、待回复和待确认。「标准」还包括核实审批、失败、完成和中断。「静默」只更新托盘数量。系统通知只显示状态和数量，点击可恢复面板。Windows 通知设置可能影响弹窗显示。
 >
@@ -75,11 +81,11 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 >
 > **全局快捷键**　默认关闭。点「…」→「全局快捷键」，按一个字母或数字，再点「应用快捷键」。使用 Ctrl + Alt + 所选按键可将面板隐藏到托盘，从胶囊或托盘展开面板。组合被占用时保留原快捷键。
 >
-> **开机自启动**　默认关闭。点「…」→「开机自启动」，选择登录 Windows 时显示面板、显示胶囊或后台运行。开启时会在当前用户的启动文件夹创建 `Pulse - Codex.lnk`，指向项目中的 `pulse_desktop.py`。移动或删除项目目录前请先在该页选择「关闭」，以移除快捷方式。
+> **开机自启动**　默认关闭。点「…」→「开机自启动」，选择登录 Windows 时显示面板、显示胶囊或后台运行。开启时会在当前用户的启动文件夹创建 `Puppy - Codex.lnk`，指向项目中的 `pulse_desktop.py`。移动或删除项目目录前请先在该页选择「关闭」，以移除快捷方式。
 >
-> 「关闭时转入后台」默认关闭。开启后按 Alt+F4 或从任务栏关闭窗口会将 Pulse 移到托盘，应用会记住这项设置。要停止监听，请选「退出 Pulse」。
+> 「关闭时转入后台」默认关闭。开启后按 Alt+F4 或从任务栏关闭窗口会将 Puppy 移到托盘，应用会记住这项设置。要停止监听，请选「退出 Puppy」。
 >
-> 默认界面使用系统自带的 WPF，Python 3.12 负责读取本地会话。兼容模式运行 `.\Pulse-Python.cmd -B pulse.py --tk`。官方桌面实时连接不可用时，人工审批线索标为“核实审批”。详见[实测与使用说明](POC.md)及[审批与提问专项记录](ATTENTION.md)。下文还包含后续设计提案。
+> 默认界面使用系统自带的 WPF，Python 3.12 负责读取本地会话。兼容模式运行 `.\Puppy-Python.cmd -B pulse.py --tk`。官方桌面实时连接不可用时，人工审批线索标为“核实审批”。详见[实测与使用说明](POC.md)及[审批与提问专项记录](ATTENTION.md)。下文还包含后续设计提案。
 
 | 浅色 | 深色 |
 | --- | --- |
@@ -115,7 +121,7 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 | --- | --- | --- |
 | 左侧琥珀色铃铛 | 2 | 待审批、待回复或刚失败需查看的会话，每个线程只计一次 |
 | 中间蓝色波形 | 2 | 正在执行且没有更优先事项的会话 |
-| 右侧绿色对勾 | 1 | 本轮完成且在 Pulse 里尚未标为已看的会话 |
+| 右侧绿色对勾 | 1 | 本轮完成且在 Puppy 里尚未标为已看的会话 |
 
 收起后沿用当前选定的监控范围。新请求会在胶囊下方展开提醒卡片，列表保持收起。来源失联时提示同步异常，保留上次观测结果。
 
@@ -123,13 +129,13 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 
 | 日间模式 | 深色模式 |
 | --- | --- |
-| ![浅色浮窗，两个待处理、两个运行中、两个已结束的模拟会话](design/pulse-light.png) | ![深色浮窗，按相同优先级排列的六条模拟会话](design/pulse-dark.png) |
+| ![浅色浮窗，两个待处理、两个运行中、两个已结束的模拟会话](design/pulse-05-light.png) | ![深色浮窗，按相同优先级排列的六条模拟会话](design/pulse-05-dark.png) |
 
 图中是可交互原型的模拟数据。产品版底栏用来提示数据来源和同步情况，演示里的还原按钮仅用于试用。
 
 浮窗宽约 420 DIP，高度随条目增长，上限为 640 DIP 或工作区高度的 80%，取较小值。超出后只滚动列表，顶部筛选固定。按当前吸附边向可用空间展开，避免跨屏。
 
-- **标题栏** 左侧是 Pulse 波形标志，右侧选项目或收起。首次展示所有项目。勾选后显示已选项目数，范围外的请求不计入提醒。
+- **标题栏** 左侧是 Puppy 小狗信封图标，右侧选项目或收起。首次展示所有项目。勾选后显示已选项目数，范围外的请求不计入提醒。
 - **分段选择器** 显示「全部」「待处理」「运行中」「已结束」和对应数量。待处理先按待审批、待回复、失败排序，同级先显示等得最久的。运行中按最近活动排列，已结束按结束时间倒序。无可靠结论的条目留在全部，并明确写出“待核实”。
 - **会话格** 一行一个可点击区域。左侧用有色图形区分状态，中间放会话标题和“项目 · 等待或运行时长”，右侧给出动作或结果。多项目下保留项目名。标题重名时补充分支或目录末段。无需展开二级详情即可跳转。
 - **已结束** 收录完成、失败、中断。新失败在待处理里优先展示，标为已看后进入已结束。主分类互斥，同一个线程不会占两行。看过的完成项保留，默认显示最近 24 小时，可切到 7 天。运行和待处理不受时间窗限制。
@@ -155,7 +161,7 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 | [Fly Island](https://github.com/flyl1u/fly-island) · GPL-3.0 | 最接近目标外形。Windows 灵动岛、项目会话、收起提示与展开切换。[接入文档](https://github.com/flyl1u/fly-island/blob/main/docs/agent-status-hooks.md#sessions-titles-and-waiting)介绍索引、日志与钩子 | 等待状态部分依赖日志是否继续变化，异步提问时要另行校验。建议独立实现交互 |
 | [Agent Companion](https://github.com/changexbc/agent-companion) · MIT | [中文说明](https://github.com/changexbc/agent-companion#功能)覆盖多会话悬浮栏、事件接收、跳转、透明区域穿透，可作首个工程参考 | 作者指出自动审批前也会触发权限钩子，结束钩子丢失会影响判定。Windows 仍需独立验收 |
 | [Codex Radial Wheel Windows](https://github.com/yooozora/codex-radial-wheel-windows) · MIT | .NET 10 与 WPF 原生托盘、最近完成列表、自有未读标记、按线程深链打开 | 作者明确说明独立 App Server 的运行状态来自推断。可借鉴其局限说明和测试用例 |
-| [ttokttok-pet](https://github.com/hyukjunlim/ttokttok-pet#codex) · MIT | 区分同步与异步提问。[数据源和跳转代码](https://github.com/hyukjunlim/ttokttok-pet/blob/main/src/codex.js#L237-L241)展示本地与远端线程的差异 | 桌面数据库和内部状态文件会改版。首版仅支持本机，未读由 Pulse 自己记录 |
+| [ttokttok-pet](https://github.com/hyukjunlim/ttokttok-pet#codex) · MIT | 区分同步与异步提问。[数据源和跳转代码](https://github.com/hyukjunlim/ttokttok-pet/blob/main/src/codex.js#L237-L241)展示本地与远端线程的差异 | 桌面数据库和内部状态文件会改版。首版仅支持本机，未读由 Puppy 自己记录 |
 
 先看 Fly Island 的操作手感，再验证 Agent Companion 的事件覆盖。若团队以 C# 为主，可以沿用同一套状态设计改用 WPF。没有必要把额度、桌宠、剪贴板或聊天功能一起引入。
 
@@ -200,7 +206,7 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 | --- | --- | --- |
 | 本轮进度 | 未知、空闲、执行中、已完成、已失败、已中断、本轮结束 | 描述执行结果和是否还有工作 |
 | 待办集合 | 审批、补充信息、待核实，可附阻塞或异步标记 | 决定用户是否需要介入 |
-| 查看记录 | 本轮结果是否已在 Pulse 中看过 | 控制完成提醒和已结束历史，独立于 Codex 客户端的已读状态 |
+| 查看记录 | 本轮结果是否已在 Puppy 中看过 | 控制完成提醒和已结束历史，独立于 Codex 客户端的已读状态 |
 | 证据 | 来源、最后确认时间、已确认或推断 | 连接失效时保留上次状态和时间，允许核对 |
 
 | 收到的证据 | 界面如何处理 |

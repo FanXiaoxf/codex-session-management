@@ -9,7 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     // The WIC GIF writer's default dither flickers on the pale window surface.
     static BitmapSource Indexed(RenderTargetBitmap bitmap) {
         var palette=new BitmapPalette(bitmap,256);
@@ -85,6 +85,133 @@ partial class PulseWindow {
         Receive(baseline);
         SaveMotion(frames,"pulse-header.gif",i=>(byte)(i==0 || i==split?55:5));
     }
+    void TouchSpot(Spot expected,double x,double y){
+        var dog=capsulePuppy;
+        var point=new Point(x*dog.ActualWidth/128,y*dog.ActualHeight/128);
+        var location=dog.TranslatePoint(point,this);
+        var hit=InputHitTest(location);
+        Expect(hit==dog,"puppy hit: "+expected+" at "+location+" got "+hit+" pose "+dog.Scene+
+            " visible="+dog.IsVisible+" bounds="+dog.RenderSize+" time="+dog.Time);
+        dog.PetAt(point);
+        Expect(dog.Touched==expected && compact,"puppy response: "+expected);
+    }
+    async Task RecordPetting(){
+        Expect(backend==null && mode=="--preview","puppy samples only");
+        var frames=new List<RenderTargetBitmap>();
+        var area=new Rect(shell.TranslatePoint(new Point(-24,-90),stage),new Size(MiniW+48,MiniH+110));
+        var visual=new DrawingVisual();
+        using(var dc=visual.RenderOpen()){
+            dc.DrawRectangle(B("#F1F4FA"),null,new Rect(area.Size));
+            dc.DrawRectangle(new VisualBrush(stage){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=area},
+                null,new Rect(area.Size));
+        }
+        Func<int,Task> record=async n=>{
+            for(int i=0;i<n;i++){
+                await Task.Delay(40);
+                var bmp=new RenderTargetBitmap((int)area.Width*2,(int)area.Height*2,192,192,PixelFormats.Pbgra32);
+                bmp.Render(visual);
+                frames.Add(bmp);
+            }
+        };
+        var before=SurfaceBounds();
+        miniRow.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=Mouse.MouseEnterEvent});
+        await record(27);
+        var dog=capsulePuppy;
+        Expect(dog!=null && dog.Scene==Pose.Peek && dog.IsHitTestVisible && Canvas.GetTop(dog)<0,"peek");
+        ExpectBounds(before,"hover must not move the capsule");
+        Save("puppy-peek");
+        miniRow.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=Mouse.MouseLeaveEvent});
+        await Task.Delay(75);
+        perch.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=Mouse.MouseEnterEvent});
+        TouchSpot(Spot.Head,64,29);
+        await record(23);
+        Expect(capsulePuppy==dog,"crossing onto the puppy keeps it visible");
+        TouchSpot(Spot.LeftEar,16,59);
+        await record(23);
+        TouchSpot(Spot.RightEar,111,59);
+        await record(23);
+        TouchSpot(Spot.Nose,63,63);
+        await record(23);
+        TouchSpot(Spot.LeftPaw,35,101);
+        await record(23);
+        TouchSpot(Spot.RightPaw,93,101);
+        await record(23);
+        dog.StrokeHead(new Point(dog.ActualWidth*.35,dog.ActualHeight*.24));
+        dog.StrokeHead(new Point(dog.ActualWidth*.65,dog.ActualHeight*.24));
+        Expect(dog.Touched==Spot.Head,"horizontal stroke");
+        await record(23);
+        perch.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice,Environment.TickCount){RoutedEvent=Mouse.MouseLeaveEvent});
+        await record(12);
+        Expect(capsulePuppy==null,"leave capsule and puppy");
+        SaveMotion(frames,"puppy-petting.gif",i=>(byte)(i==0 || i==frames.Count-1?36:5));
+    }
+    async Task CheckPuppies(Packet baseline){
+        Expect(backend==null && mode=="--preview","puppy samples only");
+        var sample=Examples();
+        Filter(1);
+        sample.rows=sample.rows.Skip(2).ToArray();
+        Receive(sample);
+        await Task.Delay(1150);
+        Expect(emptyPuppy!=null && emptyPuppy.Scene==Pose.Friends && emptyPuppy.IsVisible,"pending cleared");
+        Save("puppy-friends");
+        StartSearch();
+        sessionSearch.Text="海边散步";
+        await Task.Delay(1100);
+        Expect(emptyPuppy!=null && emptyPuppy.Scene==Pose.Search,"search overrides empty pending");
+        var search=emptyPuppy;
+        sessionSearch.Text+="中";
+        Receive(sample);
+        Expect(emptyPuppy==search,"no restart for another empty search");
+        Save("puppy-search");
+        EndSearch();
+        Filter(0);
+        Receive(baseline);
+        Expect(emptyPuppy==null,"remove empty illustration");
+
+        anchorY=1;
+        ArrangeHome(WorkArea());
+        Toggle(true);
+        await Task.Delay(450);
+        await RecordPetting();
+        SetQuiet(-1);
+        await Task.Delay(1370);
+        Expect(capsulePuppy!=null && capsulePuppy.Scene==Pose.Sleep && miniMoon.IsVisible,"sleep");
+        Save("puppy-sleep");
+        sample=Examples();
+        sample.alerts=new[]{new Alert{id=sample.rows[1].id,token=sample.rows[1].token}};
+        Receive(sample);
+        Expect(active==null && capsulePuppy.Scene==Pose.Sleep,"quiet blocks incoming mail");
+        SetQuiet(0);
+        var frames=new List<RenderTargetBitmap>();
+        var area=new Rect(Pad+W-CardW-22,TopPad+H-CardH-92,CardW+44,CardH+120);
+        var visual=new DrawingVisual();
+        using(var dc=visual.RenderOpen()){
+            dc.DrawRectangle(B("#DFE7F5"),null,new Rect(area.Size));
+            dc.DrawRectangle(new VisualBrush(stage){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=area},
+                null,new Rect(area.Size));
+        }
+        bool moving=false;
+        for(int i=0;i<53;i++){
+            await Task.Delay(36);
+            var frame=new RenderTargetBitmap((int)area.Width,(int)area.Height,96,96,PixelFormats.Pbgra32);
+            frame.Render(visual);
+            frames.Add(frame);
+            if(capsulePuppy!=null && capsulePuppy.Time>0 && capsulePuppy.Time<1000)moving=true;
+        }
+        var mail=capsulePuppy;
+        Expect(moving && mail!=null && mail.Scene==Pose.Letter && Canvas.GetTop(mail)<0,"new mail above card");
+        Receive(sample);
+        Expect(capsulePuppy==mail && mail.Time>=1400,"same alert settles");
+        Save("puppy-letter");
+        TouchSpot(Spot.Envelope,64,83);
+        SaveMotion(frames,"pulse-puppy-letter.gif",i=>(byte)(i==frames.Count-1?125:4));
+        Receive(baseline);
+        Toggle(false);
+        await Task.Delay(430);
+        Expect(capsulePuppy==null,"no leftover puppy on panel");
+        anchorY=0;
+        ArrangeHome(WorkArea());
+    }
     // Record only the in-process sample panel, with no desktop pixels or live data.
     async Task RecordMotion(){
         Expect(backend==null && mode=="--preview","sample mode required");
@@ -92,7 +219,7 @@ partial class PulseWindow {
         var states=data.rows.Take(2).Select(r=>new Alert {id=r.id,token=r.token}).ToArray();
         Receive(data);
         await Task.Delay(450);
-        int w=(int)Width,h=(int)Height;
+        int w=(int)Width,h=(int)(H+2*Pad);
         var backdrop=B("#DFE7F5");
         var frames=new List<RenderTargetBitmap>();
         int movingFrames=0;
@@ -110,7 +237,7 @@ partial class PulseWindow {
             var visual=new DrawingVisual();
             using(var dc=visual.RenderOpen()){
                 dc.DrawRectangle(backdrop,null,new Rect(0,0,w,h));
-                var content=new VisualBrush(stage){ ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,w,h) };
+                var content=new VisualBrush(stage){ ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,TopPad-Pad,w,h) };
                 dc.DrawRectangle(content,null,new Rect(0,0,w,h));
             }
             var bmp=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);

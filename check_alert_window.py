@@ -1,4 +1,4 @@
-"""Exercise Pulse's real Tk alerts with synthetic snapshots and a fake URI opener."""
+"""Exercise Puppy's real Tk alerts with synthetic snapshots and a fake URI opener."""
 
 from pathlib import Path
 import sys

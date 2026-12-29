@@ -1,5 +1,5 @@
 import Foundation
-import PulseCore
+import PuppyCore
 
 // Only the main queue owns the process lifecycle. Each direction has a separate
 // queue so a slow scan or a full pipe can never stall AppKit.
@@ -13,12 +13,12 @@ final class Bridge {
     var disconnected: ((String) -> Void)?
 
     func start() {
-        guard let executable = Bundle.main.object(forInfoDictionaryKey: "PulsePython") as? String,
+        guard let executable = Bundle.main.object(forInfoDictionaryKey: "PuppyPython") as? String,
               FileManager.default.isExecutableFile(atPath: executable),
               let resource = Bundle.main.resourceURL?.appendingPathComponent("backend"),
               FileManager.default.fileExists(atPath: resource.appendingPathComponent("pulse_bridge.py").path)
         else {
-            fail("找不到 Python 或监听组件，请重新构建 Pulse。")
+            fail("找不到 Python 或监听组件，请重新构建 Puppy。")
             return
         }
 

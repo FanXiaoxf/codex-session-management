@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media.Animation;
 using System.Windows.Input;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     static readonly int[] opacityChoices={70,80,90,100}, sizeChoices={85,100,120};
     static readonly string[] sizeLabels={"小","标准","大"};
     int opacityPercent=100, capsulePercent=100;
@@ -63,12 +63,12 @@ partial class PulseWindow {
           catch(UnauthorizedAccessException){SaveError();}
     }
     void SaveError(){
-        if(background)tray.Text="Pulse · 无法保存设置";
+        if(background)tray.Text="Puppy · 无法保存设置";
         else Toast("无法保存设置，重启后将恢复之前的选择",true);
     }
 
     static readonly DependencyProperty ScrollPosition = DependencyProperty.RegisterAttached(
-        "ScrollPosition", typeof(double), typeof(PulseWindow),
+        "ScrollPosition", typeof(double), typeof(PuppyWindow),
         new PropertyMetadata(0.0, (d,e)=>((ScrollViewer)d).ScrollToVerticalOffset((double)e.NewValue)));
     void SmoothScroll(ScrollViewer scroll) {
         double destination=0;

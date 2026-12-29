@@ -1,5 +1,5 @@
 import SwiftUI
-import PulseCore
+import PuppyCore
 
 @MainActor
 struct SessionsPanel: View {
@@ -16,7 +16,7 @@ struct SessionsPanel: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "waveform").foregroundColor(.blue)
-                Text("Pulse")
+                Text("Puppy")
                 Spacer()
             }
             .font(.system(size: 23, weight: .bold))
@@ -126,7 +126,7 @@ struct SessionsPanel: View {
             Toggle("减少动态效果", isOn: $reduceMotion)
             Divider()
             Button("重新连接") { model.connect() }
-            Button("退出 Pulse") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            Button("退出 Puppy") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold))
                 .frame(width: 28, height: 28)

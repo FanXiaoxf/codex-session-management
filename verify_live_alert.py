@@ -1,4 +1,4 @@
-"""Observe a real desktop request, click only the matching Pulse card, and verify its reply."""
+"""Observe a real desktop request, click only the matching Puppy card, and verify its reply."""
 import argparse
 from contextlib import closing
 import json
@@ -138,7 +138,7 @@ def main():
         keys = ()
         last = None
         next(w for w in widgets(root) if isinstance(w, tk.Checkbutton) and w["text"] == "隐私").invoke()
-        root.title("Pulse · 实时核验")
+        root.title("Puppy · 实时核验")
         root.after(350, collapse)
 
         def fail(_kind, exc, _traceback):

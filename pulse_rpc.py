@@ -117,7 +117,7 @@ class Observer:
                     return data["result"]
             raise TimeoutError()
 
-        call("initialize", {"clientInfo":{"name":"pulse_observer","title":"Pulse","version":"0.1"}})
+        call("initialize", {"clientInfo":{"name":"pulse_observer","title":"Puppy","version":"0.1"}})
         send({"method":"initialized"})
         while not self.stop_event.is_set():
             matched = sample(call, self.targets, self.monitor.signals)

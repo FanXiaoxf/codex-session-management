@@ -1,5 +1,5 @@
 import SwiftUI
-import PulseCore
+import PuppyCore
 
 @MainActor
 final class Model: ObservableObject {

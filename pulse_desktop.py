@@ -13,7 +13,7 @@ SOURCE = ROOT / "desktop"
 
 def require_python312():
     if sys.version_info[:2] != (3, 12):
-        raise SystemExit("请使用 Python 3.12 运行 Windows 源码版或构建脚本。可通过 Pulse-Python.cmd 启动。")
+        raise SystemExit("请使用 Python 3.12 运行 Windows 源码版或构建脚本。可通过 Puppy-Python.cmd 启动。")
 
 
 def build(runtime=None):
@@ -23,8 +23,8 @@ def build(runtime=None):
     if not framework.exists():
         framework = framework.parent.parent / "Framework" / "v4.0.30319"
     sources = sorted(SOURCE.glob("*.cs"))
-    manifest = SOURCE / "Pulse.manifest"
-    icon = SOURCE / "Pulse.ico"
+    manifest = SOURCE / "Puppy.manifest"
+    icon = SOURCE / "Puppy.ico"
     digest = sha256()
     for source in [*sources, manifest, icon, Path(__file__)]:
         digest.update(source.read_bytes())
@@ -33,8 +33,8 @@ def build(runtime=None):
         runtime = Path(runtime).resolve()
         key = sha256(runtime.read_bytes()).hexdigest()
         digest.update(key.encode("ascii"))
-        options = ["/platform:x64", f"/resource:{runtime},Pulse.Runtime.{key}"]
-    output = ROOT / "build" / ("Pulse-" + digest.hexdigest()[:12] + ".exe")
+        options = ["/platform:x64", f"/resource:{runtime},Puppy.Runtime.{key}"]
+    output = ROOT / "build" / ("Puppy-" + digest.hexdigest()[:12] + ".exe")
     if output.is_file():
         return output
     output.parent.mkdir(exist_ok=True)
@@ -43,10 +43,10 @@ def build(runtime=None):
             "System.Windows.Forms.dll", "System.Drawing.dll", "Microsoft.CSharp.dll",
             "System.IO.Compression.dll"]
     with tempfile.TemporaryDirectory(dir=output.parent) as d:
-        tmp = Path(d)/"Pulse.exe"
+        tmp = Path(d)/"Puppy.exe"
         cmd = [str(framework/"csc.exe"), "/nologo", "/target:winexe", "/optimize+",
                "/codepage:65001", "/utf8output", "/win32manifest:" + str(manifest),
-               "/win32icon:" + str(icon), "/resource:" + str(icon) + ",Pulse.ico",
+               "/win32icon:" + str(icon), "/resource:" + str(icon) + ",Puppy.ico",
                "/out:" + str(tmp), *["/reference:" + str(framework / r) for r in refs],
                *options, *map(str, sources)]
         result = subprocess.run(cmd, cwd=ROOT, capture_output=True, encoding="utf-8",

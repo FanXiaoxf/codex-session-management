@@ -34,9 +34,9 @@ def send(d, name, value):
 def locate(rows, target, caller):
     if not target:
         candidates = [r["id"] for r in rows if r["project_key"]==project_key(ROOT)
-                      and r["title"]=="Pulse 人工审批实测"]
+                      and r["title"] in ("Puppy 人工审批实测", "Pulse 人工审批实测")]
         if len(candidates)!=1:
-            raise RuntimeError("须在本项目的监控范围内有且仅有一个「Pulse 人工审批实测」")
+            raise RuntimeError("本项目监控范围内须有且仅有一个「Puppy 人工审批实测」或旧名「Pulse 人工审批实测」会话")
         target = candidates[0]
     if not caller:
         caller = next((r["id"] for r in rows if r["id"]!=target and

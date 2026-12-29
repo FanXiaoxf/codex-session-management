@@ -7,11 +7,11 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     readonly string loginMode, pythonPath;
     static readonly string[] loginModes={"panel","capsule","tray"};
     static readonly string[] loginNames={"关闭","显示面板","显示胶囊","后台运行"};
-    const string shortcutDescription="Pulse · Codex 会话浮窗";
+    const string shortcutDescription="Puppy · Codex 会话浮窗";
 
     // Target the launcher so changing the build hash does not break a user's shortcut.
     // A read (choice == null) never creates a file. Leave unrelated shortcuts alone.
@@ -21,10 +21,13 @@ partial class PulseWindow {
         try {
             string folder=Environment.GetFolderPath(Environment.SpecialFolder.Startup);
             if(String.IsNullOrEmpty(folder))return -1;
-            string path=Path.Combine(folder,"Pulse - Codex.lnk");
+            string currentPath=Path.Combine(folder,"Puppy - Codex.lnk");
+            string oldPath=Path.Combine(folder,"Pulse - Codex.lnk");
+            bool legacy=!File.Exists(currentPath) && File.Exists(oldPath);
+            string path=legacy?oldPath:currentPath;
             bool exists=File.Exists(path);
             if(!exists && choice.GetValueOrDefault()==0)return 0;
-            string launcher=Portable ? typeof(PulseWindow).Assembly.Location : Path.Combine(workspace,"pulse_desktop.py");
+            string launcher=Portable ? typeof(PuppyWindow).Assembly.Location : Path.Combine(workspace,"pulse_desktop.py");
             string target=Portable ? launcher : Path.Combine(Path.GetDirectoryName(pythonPath),"pythonw.exe");
             string launchArgs=Portable ? "--login=" : "-B \""+launcher+"\" --login=";
             shellObject=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
@@ -37,7 +40,11 @@ partial class PulseWindow {
                 string existing=link.TargetPath;
                 bool matches=Portable ? String.Equals(existing,target,StringComparison.OrdinalIgnoreCase) :
                     String.Equals(Path.GetFileName(existing),"pythonw.exe",StringComparison.OrdinalIgnoreCase);
-                if(link.Description!=shortcutDescription || current==0 || !matches)return -1;
+                if(legacy && Portable)
+                    matches=matches || String.Equals(existing,Path.Combine(Path.GetDirectoryName(launcher),"Pulse.exe"),
+                        StringComparison.OrdinalIgnoreCase);
+                string expected=legacy?"Pulse · Codex 会话浮窗":shortcutDescription;
+                if(link.Description!=expected || current==0 || !matches)return -1;
             }
             if(!choice.HasValue)return current;
             if(choice.Value==0){
@@ -49,8 +56,9 @@ partial class PulseWindow {
             link.Arguments=launchArgs+loginModes[choice.Value-1];
             link.WorkingDirectory=Path.GetDirectoryName(launcher);
             link.Description=shortcutDescription;
-            link.IconLocation=(Portable ? launcher : Path.Combine(workspace,"desktop","Pulse.ico"))+",0";
+            link.IconLocation=(Portable ? launcher : Path.Combine(workspace,"desktop","Puppy.ico"))+",0";
             link.Save();
+            if(legacy)File.Move(oldPath,currentPath);
             return choice.Value;
         } catch(Exception){return -1;}
         finally {
@@ -61,7 +69,7 @@ partial class PulseWindow {
     void LoginOptions(){
         int current=LoginChoice();
         ChoicePage("开机自启动",loginNames,new[]{
-            "仅在手动打开时启动 Pulse","登录后展开会话列表",
+            "仅在手动打开时启动 Puppy","登录后展开会话列表",
             "登录后只显示悬浮胶囊","登录后隐藏到系统托盘，继续监听"
         },current,index=>{
             if(LoginChoice(index)!=index){
@@ -69,7 +77,7 @@ partial class PulseWindow {
                 return;
             }
             Settings();
-        },"在当前 Windows 用户登录时生效。开启后会在启动文件夹中添加 Pulse 快捷方式，关闭后移除。移动程序前请先关闭。");
+        },"在当前 Windows 用户登录时生效。开启后会在启动文件夹中添加 Puppy 快捷方式，关闭后移除。移动程序前请先关闭。");
     }
 
     // Windows delivers just the registered combination to this window, even when hidden.

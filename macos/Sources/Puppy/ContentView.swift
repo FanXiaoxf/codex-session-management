@@ -1,5 +1,5 @@
 import SwiftUI
-import PulseCore
+import PuppyCore
 
 extension Session {
     var symbol: String {

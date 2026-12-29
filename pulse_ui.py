@@ -1,4 +1,4 @@
-"""Local Tk panel for Pulse. The optional approval lab has its own event stream."""
+"""Local Tk panel for Puppy. The optional approval lab has its own event stream."""
 
 import queue
 from pathlib import Path
@@ -338,8 +338,8 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
         keep_active = False
     root = tk.Tk()
     sources = getattr(monitor, "sources", DEFAULT_SOURCES)
-    root.title("Pulse · 会话浮窗")
-    icon = Path(__file__).with_name("desktop") / "Pulse.ico"
+    root.title("Puppy · 会话浮窗")
+    icon = Path(__file__).with_name("desktop") / "Puppy.ico"
     if icon.is_file():
         try:
             root.iconbitmap(default=str(icon))
@@ -381,7 +381,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
     root.protocol("WM_DELETE_WINDOW", close)
     header = tk.Frame(root, bg=BG)
     header.pack(fill="x", padx=px(14), pady=px(11))
-    tk.Label(header, text="Pulse", bg=BG, fg=INK, font=("Segoe UI", 17, "bold")).pack(side="left")
+    tk.Label(header, text="Puppy", bg=BG, fg=INK, font=("Segoe UI", 17, "bold")).pack(side="left")
 
     def button(parent, label, command):
         return tk.Button(parent, text=label, command=command, bg=BG, fg=BLUE, font=small,

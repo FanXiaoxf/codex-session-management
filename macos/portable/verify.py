@@ -56,10 +56,10 @@ def verify_app(app):
     root = app / "Contents"
     info = (root / "Info.plist").read_bytes()
     resources = (root / "_CodeSignature/CodeResources").read_bytes()
-    verify_binary((root / "MacOS/Pulse").read_bytes(), {1: info, 3: resources})
-    worker = verify_binary((root / "Helpers/PulseMonitor").read_bytes(), {})
+    verify_binary((root / "MacOS/Puppy").read_bytes(), {1: info, 3: resources})
+    worker = verify_binary((root / "Helpers/PuppyMonitor").read_bytes(), {})
     files = plistlib.loads(resources)["files2"]
-    helper = files.pop("Helpers/PulseMonitor")
+    helper = files.pop("Helpers/PuppyMonitor")
     require(helper["cdhash"] in worker and all(h.hex() in helper["requirement"] for h in worker),
             "Monitor signature does not match the app")
     actual = {p.relative_to(root).as_posix() for p in (root / "Resources").rglob("*") if p.is_file()}

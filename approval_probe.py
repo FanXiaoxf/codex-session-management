@@ -107,7 +107,7 @@ def _protocol(proc, cwd, stats, emit, hold_seconds):
             emit({"method": method, "params": params, **extra})
 
     send(id=1, method="initialize", params={"clientInfo": {
-        "name": "pulse_lab", "title": "Pulse approval lab", "version": "1.0"}})
+        "name": "pulse_lab", "title": "Puppy approval lab", "version": "1.0"}})
     deadline = time.monotonic() + 35 + hold_seconds
     thread_id = None
     pending = None

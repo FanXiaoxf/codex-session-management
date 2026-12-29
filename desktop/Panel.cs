@@ -7,11 +7,11 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     static readonly BitmapSource headerIcon=LoadHeaderIcon();
     static BitmapSource LoadHeaderIcon(){
         // Use the same artwork as the executable, including in standalone previews.
-        using(var stream=typeof(PulseWindow).Assembly.GetManifestResourceStream("Pulse.ico")){
+        using(var stream=typeof(PuppyWindow).Assembly.GetManifestResourceStream("Puppy.ico")){
             var icon=new IconBitmapDecoder(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
             var frame=icon.Frames.OrderByDescending(f=>f.PixelWidth).First();
             frame.Freeze();
@@ -96,7 +96,7 @@ partial class PulseWindow {
         Put(panel,header,0,0,W,68);
         Drag(header,false);
         AddHeaderIcon(header);
-        var logo=Text("Pulse",24,Ink,true);
+        var logo=Text("Puppy",24,Ink,true);
         logo.FontFamily=new FontFamily("Segoe UI");logo.FontWeight=FontWeights.Bold;
         Put(header,logo,59,15,85,36);
         var folder=Across();
@@ -172,6 +172,7 @@ partial class PulseWindow {
         content=new StackPanel();
         list.Content=content;
         emptyState=null;
+        emptyPuppy=null;
         Render(false);
         if(loaded)WarmPicker();
     }
@@ -312,14 +313,20 @@ partial class PulseWindow {
             if(show)visible++;
         }
         bool searching=sessionSearch.Text.Trim().Length>0;
-        string emptyKey=loaded+"-"+selectedTab+"-"+packet.max_days+"-"+searching;
+        bool illustrate=loaded && String.IsNullOrEmpty(packet.error as string) && (searching || selectedTab==1);
+        string emptyKey=loaded+"-"+selectedTab+"-"+packet.max_days+"-"+searching+"-"+illustrate;
         if(emptyState!=null && (visible>0 || !Equals(emptyState.Tag,emptyKey))){
             content.Children.Remove(emptyState);
             emptyState=null;
+            emptyPuppy=null;
         }
         if(visible==0 && emptyState==null){
             var empty=new StackPanel { Margin=new Thickness(0,Math.Max(20,(H-280)/2),0,0) };
-            empty.Children.Add(Glyphs.Icon(selectedTab==1?"done":"wave",35,Quiet,!reduced&&!loaded));
+            if(illustrate){
+                emptyPuppy=new Puppy(searching?Pose.Search:Pose.Friends,88);
+                empty.Children.Add(emptyPuppy);
+                if(!reduced && !Muted && !compact && sheet==null)emptyPuppy.Play();
+            }else empty.Children.Add(Glyphs.Icon(selectedTab==1?"done":"wave",35,Quiet,!reduced&&!loaded));
             string message=selectedTab==1?"暂无待处理事项":"暂无匹配的会话";
             if(searching)message="没有匹配的会话，试试其他关键词";
             else if(packet.max_days>0)message="近 "+packet.max_days+" 天"+message;

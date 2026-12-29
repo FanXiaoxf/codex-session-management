@@ -1,5 +1,5 @@
 import Foundation
-import PulseCore
+import PuppyCore
 import Darwin
 
 // macos/smoke.py creates the two temporary conversations. This mode has no
@@ -17,7 +17,7 @@ enum Smoke {
         var stage = Stage.initial
         var key = ""
         func fail(_ reason: String) -> Never {
-            FileHandle.standardError.write(Data("Pulse smoke (\(stage)): \(reason)\n".utf8))
+            FileHandle.standardError.write(Data("Puppy smoke (\(stage)): \(reason)\n".utf8))
             worker.stop()
             exit(1)
         }
@@ -52,7 +52,7 @@ enum Smoke {
                     fail("恢复范围失败")
                 }
                 worker.stop()
-                print("Pulse smoke passed")
+                print("Puppy smoke passed")
                 exit(0)
             }
         }

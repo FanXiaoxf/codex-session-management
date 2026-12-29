@@ -8,8 +8,10 @@ using System.Windows.Media;
 using System.Windows.Input;
 using System.Windows.Threading;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     const double Inset=12, Magnet=32;
+    // Reserve headroom before hover so the mouse never chases a moving button.
+    double CapsuleTop {get{return 76*CapsuleScale;}}
     double anchorX=1, anchorY=0;
     bool dragging, avoid=true, snapped=true, restoreCompact;
     Point dragGrab, dragStart;
@@ -31,7 +33,9 @@ partial class PulseWindow {
         // so dragging along the edge still keeps the capsule aligned.
         bool horizontal=Math.Abs(travel.X)>Math.Abs(travel.Y);
         double x=Dock(released.X,released.Width,area.Left,area.Right,magnet,horizontal?travel.X:0);
-        double y=Dock(released.Y,released.Height,area.Top,area.Bottom,magnet,horizontal?0:travel.Y);
+        double top=compact?CapsuleTop:Inset;
+        double y=Dock(released.Y,released.Height,area.Top+top-Inset,area.Bottom,magnet,horizontal?0:travel.Y);
+        if(y<=area.Top+top+.01)y=area.Top+Inset;
         if(x+released.Width/2>=area.Left+area.Width/2)x+=released.Width-HomeWidth;
         if(y+released.Height/2>=area.Top+area.Height/2)y+=released.Height-HomeHeight;
         anchorX=Bound((x-area.Left-Inset)/Math.Max(1,area.Width-HomeWidth-Inset*2),0,1);
@@ -42,8 +46,9 @@ partial class PulseWindow {
         double y=a.Top+Inset+anchorY*Math.Max(0,a.Height-2*Inset-HomeHeight);
         if(anchorX>=.5)x+=HomeWidth-w;
         if(anchorY>=.5)y+=HomeHeight-h;
+        double top=h<H?CapsuleTop:Inset;
         return new Rect(Bound(x,a.Left+Inset,a.Right-Inset-w),
-                        Bound(y,a.Top+Inset,a.Bottom-Inset-h),w,h);
+                        Bound(y,a.Top+top,a.Bottom-Inset-h),w,h);
     }
     static Rect Dodge(Rect box,Rect panelBounds,Rect caret){
         if(caret.IsEmpty)return box;
@@ -83,6 +88,7 @@ partial class PulseWindow {
     }
     void BeginDrag(Point grab){
         dragging=true;
+        SyncPuppy();
         dragGrab=grab;
         dragStart=shell.PointToScreen(grab);
         lastDragPointer=null;
@@ -139,7 +145,7 @@ partial class PulseWindow {
             matrix.Transform(new Point(p.x+Math.Max(2,gui.bounds.right-gui.bounds.left),p.y+height)));
     }
     void CheckCaret(){
-        if(!compact || !avoid || dragging || shell.IsMouseOver || Mouse.Captured!=null ||
+        if(!compact || !avoid || dragging || shell.IsMouseOver || OverCapsule || Mouse.Captured!=null ||
            Mouse.LeftButton==MouseButtonState.Pressed || Math.Abs(shell.ActualHeight-IslandHeight)>1)return;
         var area=WorkArea();
         var home=Place(area,IslandWidth,IslandHeight);
@@ -157,6 +163,7 @@ partial class PulseWindow {
         displaced=target!=home;
         var basis=OriginFor(frame,target);
         Animate(offset,TranslateTransform.YProperty,target.Top-basis.Y,240);
+        SyncPuppy(250);
     }
     void Shape(double width,double height,int duration,bool spring=false){
         if(dragging)return;
@@ -184,7 +191,7 @@ partial class PulseWindow {
     }
     void PositionFrame(Rect frame,Point? released){
         parkedOrigin=null;
-        var origin=new Point(frame.Left-Pad,frame.Top-Pad);
+        var origin=new Point(frame.Left-Pad,frame.Top-TopPad);
         MoveWindowTo(PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.Transform(origin));
         offset.BeginAnimation(TranslateTransform.XProperty,null);
         offset.BeginAnimation(TranslateTransform.YProperty,null);
@@ -217,7 +224,7 @@ partial class PulseWindow {
         if(!available.Contains(home)){
             origin+=delta;
             var matrix=PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice;
-            MoveWindowTo(matrix.Transform(origin-new Vector(Pad,Pad)));
+            MoveWindowTo(matrix.Transform(origin-new Vector(Pad,TopPad)));
         }else{
             if(Math.Abs(delta.X)>.001)Animate(offset,TranslateTransform.XProperty,offset.X+delta.X,135);
             if(Math.Abs(delta.Y)>.001)Animate(offset,TranslateTransform.YProperty,offset.Y+delta.Y,135);
@@ -306,7 +313,7 @@ partial class PulseWindow {
             var matrix=target.TransformFromDevice;
             var a=WorkArea(monitor);
             double next=Math.Max(372,Math.Min(600,a.Height-60));
-            if(H!=next){H=next;Height=H+Pad*2;Build();}
+            if(H!=next){H=next;Height=HostHeight;Build();}
             Point? released=null;
             if(pointer.HasValue){
                 var travel=MonitorAt(dragStart)==monitor?pointer.Value-dragStart:new Vector();
@@ -330,5 +337,6 @@ partial class PulseWindow {
             ArrangeHome(a,released);
             if(matrix==target.TransformFromDevice)break;
         }
+        SyncPuppy(pointer.HasValue?225:1);
     }
 }

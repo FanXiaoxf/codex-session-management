@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Input;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     double IslandWidth {get{return active==null?HomeWidth:CardW*CapsuleScale;}}
     double IslandHeight {get{return active==null?HomeHeight:CardH*CapsuleScale;}}
     FrameworkElement miniArrow,miniMoon;
@@ -29,6 +29,7 @@ partial class PulseWindow {
                           HorizontalAlignment=HorizontalAlignment.Center,Cursor=Cursors.Hand,
                           Background=Brushes.Transparent};
         island.Children.Add(miniRow);
+        WatchCapsule();
         for(int i=0;i<3;i++){
             string name=new[]{"bell","wave","done"}[i];
             string color=new[]{"#FFBC61","#6BBAFF","#57D8A8"}[i];
@@ -123,7 +124,10 @@ partial class PulseWindow {
             syncTitle.ToolTip=privacy?"查看提醒":RowName(row);
         } else {syncTitle.Foreground=B(Sub);pickedToken=null;}
         string key=(row==null?"":row.token+RowName(row)+ProjectName(row)+all.Length+"/"+index);
-        if(key==alertKey)return;
+        if(key==alertKey){
+            SyncPuppy();
+            return;
+        }
         alertKey=key;
         bool replacement=previous!=null && row!=null;
         bool fresh=row!=null && (previous==null || previous.token!=row.token);
@@ -133,6 +137,8 @@ partial class PulseWindow {
             alertFrames.Begin();
         }
         if(compact && !replacement)Shape(IslandWidth,IslandHeight,row==null?295:345,true);
+        SyncPuppy(compact && !replacement?350:0);
+        if(compact && replacement && fresh && !reduced && capsulePuppy!=null) capsulePuppy.Play();
         if(compact && (fresh || row==null))Light(row,fresh);
         if(row==null){
             alertSlot.IsHitTestVisible=false;

@@ -11,7 +11,7 @@ using System.Windows.Media;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     // Stopwatch measures WPF callbacks on the UI thread, not GPU presentation.
     sealed class Frames {
         Stopwatch clock=new Stopwatch();
@@ -47,7 +47,7 @@ partial class PulseWindow {
     Frames alertFrames;
     async void VerifyAlert(){
         try {
-            Title="Pulse · 提醒实测";
+            Title="Puppy · 提醒实测";
             var folder=Environment.GetEnvironmentVariable("PULSE_CHECK_DIR");
             var target=Environment.GetEnvironmentVariable("CODEX_THREAD_ID");
             Expect(!String.IsNullOrEmpty(target) && Directory.Exists(folder),"check environment");
@@ -102,7 +102,7 @@ partial class PulseWindow {
     }
     async void ProfileIsland(){
         try {
-            Title="Pulse · 动效采样";
+            Title="Puppy · 动效采样";
             var log=new List<string>();
             var demo=Examples();
             demo.rows=Enumerable.Range(0,23).Select(i=>new Row{id="sample"+i,token="idle"+i,

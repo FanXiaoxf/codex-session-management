@@ -1,4 +1,4 @@
-"""Read-only local session indexes and Pulse's source selection."""
+"""Read-only local session indexes and Puppy's source selection."""
 from contextlib import closing
 import json
 import os

@@ -11,10 +11,10 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-@interface PulsePanel : NSPanel
+@interface PuppyPanel : NSPanel
 @end
 
-@implementation PulsePanel
+@implementation PuppyPanel
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (BOOL)canBecomeMainWindow { return NO; }
 - (void)sendEvent:(NSEvent *)event {
@@ -32,15 +32,15 @@
 }
 @end
 
-@interface PulseView : WKWebView
+@interface PuppyView : WKWebView
 @end
-@implementation PulseView
+@implementation PuppyView
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
 @end
 
-@interface PulseController : NSObject <NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate> {
-    PulsePanel *panel;
-    PulseView *view;
+@interface PuppyController : NSObject <NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate> {
+    PuppyPanel *panel;
+    PuppyView *view;
     NSStatusItem *status;
     NSTask *monitor;
     NSFileHandle *input;
@@ -52,7 +52,7 @@ static NSString *resource(NSString *path) {
     return [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:path];
 }
 
-@implementation PulseController
+@implementation PuppyController
 - (void)layout:(NSString *)mode reset:(BOOL)reset {
     NSRect r = panel.frame;
     NSScreen *screen = reset ? NSScreen.mainScreen : (panel.screen ?: NSScreen.mainScreen);
@@ -75,9 +75,9 @@ static NSString *resource(NSString *path) {
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     writer = dispatch_queue_create("local.pulse.write", DISPATCH_QUEUE_SERIAL);
-    panel = [[PulsePanel alloc] initWithContentRect:(NSRect){{0,0},{432,600}}
+    panel = [[PuppyPanel alloc] initWithContentRect:(NSRect){{0,0},{432,600}}
         styleMask:NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
-    panel.title = @"Pulse";
+    panel.title = @"Puppy";
     panel.floatingPanel = YES;
     panel.level = NSFloatingWindowLevel;
     panel.hidesOnDeactivate = NO;
@@ -89,7 +89,7 @@ static NSString *resource(NSString *path) {
                                NSWindowCollectionBehaviorFullScreenAuxiliary;
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
     [config.userContentController addScriptMessageHandler:self name:@"pulse"];
-    view = [[PulseView alloc] initWithFrame:(NSRect){{0,0},{432,600}} configuration:config];
+    view = [[PuppyView alloc] initWithFrame:(NSRect){{0,0},{432,600}} configuration:config];
     view.navigationDelegate = self;
     view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     view.wantsLayer = YES;
@@ -102,13 +102,13 @@ static NSString *resource(NSString *path) {
     NSImage *dog = [[NSImage alloc] initWithContentsOfFile:resource(@"ui/puppy.png")];
     dog.size = (NSSize){20,20};
     status.button.image = dog;
-    status.button.toolTip = @"Pulse";
+    status.button.toolTip = @"Puppy";
     NSMenu *menu = [NSMenu new];
     [menu addItemWithTitle:@"展开会话" action:@selector(expand:) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"收起为胶囊" action:@selector(fold:) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"移到当前屏幕" action:@selector(reset:) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"后台运行" action:@selector(hide:) keyEquivalent:@""].target = self;
-    [menu addItemWithTitle:@"退出 Pulse" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApplication.sharedApplication;
+    [menu addItemWithTitle:@"退出 Puppy" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApplication.sharedApplication;
     status.menu = menu;
     [view loadFileURL:[NSURL fileURLWithPath:resource(@"ui/index.html")]
         allowingReadAccessToURL:[NSURL fileURLWithPath:resource(@"ui")]];
@@ -167,7 +167,7 @@ static NSString *resource(NSString *path) {
     env[@"PYTHONHOME"] = NSBundle.mainBundle.resourcePath;
     env[@"PATH"] = [(env[@"PATH"] ?: @"/usr/bin:/bin") stringByAppendingString:@":/opt/homebrew/bin:/usr/local/bin"];
     child.environment = env;
-    NSString *path = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Contents/Helpers/PulseMonitor"];
+    NSString *path = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Contents/Helpers/PuppyMonitor"];
     child.executableURL = [NSURL fileURLWithPath:path];
     child.currentDirectoryURL = [NSURL fileURLWithPath:resource(@"backend")];
     child.arguments = @[@"-s", @"-S", @"-B", @"-u", @"-X", @"utf8", @"pulse_bridge.py"];
@@ -240,7 +240,7 @@ int main(void) {
         signal(SIGPIPE, SIG_IGN);
         NSApplication *app = NSApplication.sharedApplication;
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        __attribute__((objc_precise_lifetime)) PulseController *delegate = [PulseController new];
+        __attribute__((objc_precise_lifetime)) PuppyController *delegate = [PuppyController new];
         app.delegate = delegate;
         [app run];
     }

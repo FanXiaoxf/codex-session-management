@@ -195,7 +195,7 @@ function render() {
   if (layout!==mode) { layout=mode; send("layout",{value:mode}); }
   document.body.classList.toggle("compact",prefs.folded);
   for (const id of ["panel","picker","menu","sources","island"]) $(id).hidden=(prefs.folded?"island":page)!==id;
-  const tip=state.error||"Pulse · 待处理 "+count(state.rows,1)+" · 运行中 "+count(state.rows,2);
+  const tip=state.error||"Puppy · 待处理 "+count(state.rows,1)+" · 运行中 "+count(state.rows,2);
   if (tip!==lastTip) { send("tooltip",{value:tip}); lastTip=tip; }
   const key=JSON.stringify([state.rows,state.projects.length,state.selected,state.error,state.max_days,tab,search,prefs.privacy,prefs.pins,loaded,Math.floor(Date.now()/60000)]);
   if (prefs.folded) {renderIsland(alerts); return;}

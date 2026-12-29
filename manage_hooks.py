@@ -1,4 +1,4 @@
-"""User-scoped, opt-in Pulse hooks. No trust records or approval policy are changed."""
+"""User-scoped, opt-in Puppy hooks. No trust records or approval policy are changed."""
 import argparse
 from pathlib import Path
 import json
@@ -62,7 +62,7 @@ def manage(root, action):
     if any(p.is_symlink() or p.resolve()!=p.absolute() for p in (path,dest,script,marker)):
         raise RuntimeError("目录或文件不是预期的普通路径")
     if action=="uninstall" and not marker.exists():
-        return "Pulse 未安装，无需卸载"
+        return "Puppy 未安装，无需卸载"
     raw, data = load(path)
     meta = json.loads(marker.read_text(encoding="utf8")) if marker.exists() else None
     cmd = meta["command"] if meta else command(root)
@@ -84,10 +84,10 @@ def manage(root, action):
         elif name in groups and groups[name]:
             del groups[name]
     if action=="status":
-        return f"Pulse 定义 {found}/3，脚本存在 {script.is_file()}。是否已信任以 Codex 为准。"
+        return f"Puppy 定义 {found}/3，脚本存在 {script.is_file()}。是否已信任以 Codex 为准。"
     if action=="install":
         if not meta and dest.exists() and any(dest.iterdir()):
-            raise RuntimeError("目标目录非空且未登记为 Pulse，请检查")
+            raise RuntimeError("目标目录非空且未登记为 Puppy，请检查")
         dest.mkdir(exist_ok=True)
         body = SOURCE.read_bytes()
         if script.exists() and script.read_bytes()!=body:
@@ -104,7 +104,7 @@ def manage(root, action):
             groups.setdefault(name,[]).append(g)
         if raw!=encode(data):
             atomic(path,encode(data),raw)
-        return "Pulse 已登记 3 项用户 Hook。需在 Codex 审阅后生效。"
+        return "Puppy 已登记 3 项用户 Hook。需在 Codex 审阅后生效。"
     if action!="uninstall":
         raise ValueError("未知操作")
     if not groups and not meta.get("has_hooks"):
@@ -126,7 +126,7 @@ def manage(root, action):
     marker.unlink()
     if not any(dest.iterdir()):
         dest.rmdir()
-    return "已移除 Pulse 的监听项，其他 Hook 保留"
+    return "已移除 Puppy 的监听项，其他 Hook 保留"
 
 
 if __name__=="__main__":
@@ -136,5 +136,5 @@ if __name__=="__main__":
         sys.stdout.reconfigure(encoding="utf8")
     action = parser.parse_args().action
     if action == "install" and sys.version_info[:2] != (3, 12):
-        parser.error("请使用 Python 3.12 安装 Pulse Hook。")
+        parser.error("请使用 Python 3.12 安装 Puppy Hook。")
     print(manage(home(),action))

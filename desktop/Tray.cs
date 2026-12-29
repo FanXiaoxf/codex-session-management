@@ -6,7 +6,7 @@ using System.Threading;
 using System.Windows;
 using Forms = System.Windows.Forms;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     Forms.NotifyIcon tray;
     bool closeToTray, background, quitting;
     Packet deferredMessage;
@@ -33,17 +33,17 @@ partial class PulseWindow {
         string summary=NewNotification(packet,first);
         if(summary==null || mode!="")return;
         try {
-            tray.ShowBalloonTip(5000,"Pulse · 会话更新",summary+"\n单击查看会话",Forms.ToolTipIcon.None);
+            tray.ShowBalloonTip(5000,"Puppy · 会话更新",summary+"\n单击查看会话",Forms.ToolTipIcon.None);
         } catch(System.ComponentModel.Win32Exception) {
-            tray.Text="Pulse · 无法发送系统通知，请打开查看";
+            tray.Text="Puppy · 无法发送系统通知，请打开查看";
         }
     }
 
     void SetupTray(){
-        var stream=typeof(PulseWindow).Assembly.GetManifestResourceStream("Pulse.ico");
+        var stream=typeof(PuppyWindow).Assembly.GetManifestResourceStream("Puppy.ico");
         var icon=new System.Drawing.Icon(stream,Forms.SystemInformation.SmallIconSize);
         var menu=new Forms.ContextMenu();
-        menu.MenuItems.Add("显示 Pulse", (s,e)=>RestoreWindow(false));
+        menu.MenuItems.Add("显示 Puppy", (s,e)=>RestoreWindow(false));
         menu.MenuItems.Add("显示胶囊", (s,e)=>RestoreWindow(true));
         var quiet=menu.MenuItems.Add("勿扰模式");
         quiet.MenuItems.Add("恢复提醒",(s,e)=>SetQuiet(0));
@@ -56,7 +56,7 @@ partial class PulseWindow {
             quiet.MenuItems[3].Checked=quietUntil==-1;
         };
         menu.MenuItems.Add("-");
-        menu.MenuItems.Add("退出 Pulse", (s,e)=>QuitPulse());
+        menu.MenuItems.Add("退出 Puppy", (s,e)=>QuitPuppy());
         tray=new Forms.NotifyIcon {Icon=icon, ContextMenu=menu};
         tray.MouseClick+=(s,e)=>{
             if(e.Button==Forms.MouseButtons.Left)RestoreWindow(false);
@@ -80,7 +80,7 @@ partial class PulseWindow {
             +" · 提醒 "+packet.alerts.Length;
         if(!String.IsNullOrEmpty(packet.error as string) ||
            (deferredMessage!=null && Object.Equals(deferredMessage.error,true)))status="同步异常，请打开查看";
-        tray.Text="Pulse · "+(Muted?QuietLabel+" · ":"")+status;
+        tray.Text="Puppy · "+(Muted?QuietLabel+" · ":"")+status;
     }
 
     void RunInBackground(){
@@ -123,7 +123,7 @@ partial class PulseWindow {
         }
     }
 
-    void QuitPulse(){
+    void QuitPuppy(){
         quitting=true;
         Close();
     }
@@ -143,7 +143,7 @@ partial class PulseWindow {
         string name=@"Local\"+AppDomain.CurrentDomain.FriendlyName+".Show";
         using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset,name,out first)){
             if(!first){if(login==null)wake.Set();return 0;}
-            var window=new PulseWindow(python,"",login);
+            var window=new PuppyWindow(python,"",login);
             var listener=ThreadPool.RegisterWaitForSingleObject(wake,(s,timeout)=>{
                 window.Dispatcher.InvokeAsync(()=>window.RestoreWindow(false));
             },null,Timeout.Infinite,false);

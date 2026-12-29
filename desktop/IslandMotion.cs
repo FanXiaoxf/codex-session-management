@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-partial class PulseWindow {
+partial class PuppyWindow {
     const double CardW=322, CardH=142;
     bool glow=true;
     Border aura, rim;

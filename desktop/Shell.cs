@@ -13,9 +13,13 @@ using System.Windows.Threading;
 using System.Runtime.InteropServices;
 using System.Windows.Automation;
 
-partial class PulseWindow : Window
+partial class PuppyWindow : Window
 {
     const double W = 432, Pad = 28, MiniW = 204, MiniH = 46;
+    // A parked capsule can be anywhere inside the transparent window, even
+    // above the panel's origin. Leave room for the puppy at the largest scale.
+    const double TopPad=Pad+96;
+    double HostHeight {get{return H+TopPad+Pad;}}
     double H = 586;
     readonly Grid stage = new Grid();
     Border shell, shadow;
@@ -203,6 +207,7 @@ partial class PulseWindow : Window
             new ColorAnimation(B(fold?Surface:"#24252B").Color,baseFill.Color,TimeSpan.FromMilliseconds(265)));
         Grid incoming=fold?island:panel, outgoing=fold?panel:island;
         incoming.Visibility=Visibility.Visible;
+        if(!fold && emptyPuppy!=null && !Muted && !reduced)emptyPuppy.Play();
         outgoing.IsHitTestVisible=false;
         incoming.IsHitTestVisible=true;
         Animate(outgoing,OpacityProperty,0,fold?170:150);
@@ -213,9 +218,10 @@ partial class PulseWindow : Window
         Animate(scale,ScaleTransform.ScaleXProperty,1,315);
         Animate(scale,ScaleTransform.ScaleYProperty,1,315);
         Shape(fold?IslandWidth:W,fold?IslandHeight:H,fold?310:365);
+        SyncPuppy(325);
         Later(reduced?1:385,()=>{if(key==generation) outgoing.Visibility=Visibility.Hidden;});
     }
-    public PulseWindow(string python, string option, string login=null) {
+    public PuppyWindow(string python, string option, string login=null) {
         workspace=Portable ? Path.GetDirectoryName(python) :
             Path.GetDirectoryName(AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         mode=option;
@@ -223,7 +229,7 @@ partial class PulseWindow : Window
         pythonPath=python;
         LoadLook();
         if(mode=="" || mode=="--check-live")SetupClosing();
-        Title="Pulse · 会话浮窗 "+typeof(PulseWindow).Assembly.GetName().Version.ToString(3);
+        Title="Puppy · 会话浮窗 "+typeof(PuppyWindow).Assembly.GetName().Version.ToString(3);
         WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;
         AllowsTransparency=true; Background=Brushes.Transparent;
         Opacity=opacityPercent/100.0;
@@ -234,19 +240,19 @@ partial class PulseWindow : Window
         UseLayoutRounding=true;
         var screen=SystemParameters.WorkArea;
         H=Math.Max(372,Math.Min(600,screen.Height-60));
-        Width=W+Pad*2; Height=H+Pad*2;
+        Width=W+Pad*2; Height=HostHeight;
         Top=screen.Top+16; Left=screen.Right-Width-4;
         Content=stage;
         shadow=Box("#24262C",25);
         shadow.HorizontalAlignment=HorizontalAlignment.Left;
         shadow.RenderTransform=offset;
         shadow.VerticalAlignment=VerticalAlignment.Top;
-        shadow.Margin=new Thickness(Pad);
+        shadow.Margin=new Thickness(Pad,TopPad,Pad,Pad);
         shadow.Effect=Soft(32,8,.26);
         shadow.IsHitTestVisible=false;
         stage.Children.Add(shadow);
         shell=Box("#17181D",25);
-        shell.Margin=new Thickness(Pad);
+        shell.Margin=shadow.Margin;
         shell.HorizontalAlignment=HorizontalAlignment.Left;
         shell.RenderTransform=offset;
         shell.VerticalAlignment=VerticalAlignment.Top;
@@ -261,6 +267,7 @@ partial class PulseWindow : Window
             mask.Rect=new Rect(e.NewSize);
         };
         stage.Children.Add(shell);
+        SetupPerch();
         Build();
         PreviewKeyDown+=Keys;
         if(option!="--preview" && option!="--profile-island"){
@@ -317,8 +324,8 @@ partial class PulseWindow : Window
                     Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(interpreter),"build"));
                 args=new[]{interpreter}.Concat(args).ToArray();
             } catch(Exception e){
-                MessageBox.Show("无法准备 Pulse 运行文件。请检查本机磁盘空间和用户目录权限，或重新获取完整的 Pulse.exe。\n\n"+e.Message,
-                    "Pulse",MessageBoxButton.OK,MessageBoxImage.Error);
+                MessageBox.Show("无法准备 Puppy 运行文件。请检查本机磁盘空间和用户目录权限，或重新获取完整的 Puppy.exe。\n\n"+e.Message,
+                    "Puppy",MessageBoxButton.OK,MessageBoxImage.Error);
                 return 1;
             }
         }
@@ -328,7 +335,7 @@ partial class PulseWindow : Window
         if(args.Length==0){
             var version=File.Exists(python)?System.Diagnostics.FileVersionInfo.GetVersionInfo(python):null;
             if(version==null || version.FileMajorPart!=3 || version.FileMinorPart!=12){
-                MessageBox.Show("请在项目中配置 Python 3.12 并通过 Pulse.cmd 启动。","Pulse");
+                MessageBox.Show("请在项目中配置 Python 3.12 并通过 Puppy.cmd 启动。","Puppy");
                 return 1;
             }
         }
@@ -338,7 +345,7 @@ partial class PulseWindow : Window
             if(!loginModes.Contains(login))return 1;
             return RunDesktop(app,python,login);
         }
-        var window=new PulseWindow(python,args[1]);
+        var window=new PuppyWindow(python,args[1]);
         return app.Run(window);
     }
 }

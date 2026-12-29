@@ -16,7 +16,7 @@ import pack_windows as pack
 
 class WindowsBundleTests(unittest.TestCase):
     def setUp(self):
-        self.home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="Pulse 分享 ")))
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="Puppy 分享 ")))
         build = self.home / "build"
         build.mkdir()
         self.python = build / pack.PYTHON
@@ -38,21 +38,21 @@ class WindowsBundleTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows launcher")
     def test_launcher_validates_local_venv_without_python_on_path(self):
-        shutil.copyfile(pack.ROOT / "Pulse-Python.cmd", self.home / "Pulse-Python.cmd")
+        shutil.copyfile(pack.ROOT / "Puppy-Python.cmd", self.home / "Puppy-Python.cmd")
         venv.create(self.home / ".venv", with_pip=False)
         (self.home / "probe.py").write_text(
             "from pathlib import Path\nimport sys\n"
             "assert sys.version_info[:2] == (3, 12)\n"
             "assert Path(sys.executable) == Path.cwd() / '.venv/Scripts/python.exe'\n"
             "sys.exit(17)\n", encoding="utf-8")
-        result = subprocess.run([os.environ["COMSPEC"], "/d", "/c", "Pulse-Python.cmd -I -B probe.py"],
+        result = subprocess.run([os.environ["COMSPEC"], "/d", "/c", "Puppy-Python.cmd -I -B probe.py"],
                                 cwd=self.home, env=dict(os.environ, PATH=os.environ["SystemRoot"]),
                                 capture_output=True, timeout=10)
         if sys.version_info[:2] == (3, 12):
             self.assertEqual(result.returncode, 17, result.stderr)
         else:
             self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn(b"Pulse requires Python 3.12", result.stderr)
+            self.assertIn(b"Puppy requires Python 3.12", result.stderr)
 
     def test_payload_contains_only_runtime_and_selected_backend(self):
         bundle = self.home / "payload.zip"
@@ -67,14 +67,14 @@ class WindowsBundleTests(unittest.TestCase):
                                           for name in files])
 
     def test_share_contains_exactly_exe_instructions_and_license(self):
-        exe = self.home / "Pulse.exe"
+        exe = self.home / "Puppy.exe"
         exe.write_bytes(b"application")
         (self.home / "projects.json").write_bytes(b"private")
         share = self.home / pack.ARCHIVE
         pack.share_zip(exe, self.python, share)
         with ZipFile(share) as archive:
             self.assertCountEqual(archive.namelist(), [
-                "Pulse/Pulse.exe", "Pulse/使用说明.txt", "Pulse/Python-License.txt"])
-            self.assertEqual(archive.read("Pulse/Pulse.exe"), exe.read_bytes())
-            self.assertIn("Pulse.exe", archive.read("Pulse/使用说明.txt").decode("utf-8-sig"))
-            self.assertEqual(archive.read("Pulse/Python-License.txt"), b"license")
+                "Puppy/Puppy.exe", "Puppy/使用说明.txt", "Puppy/Python-License.txt"])
+            self.assertEqual(archive.read("Puppy/Puppy.exe"), exe.read_bytes())
+            self.assertIn("Puppy.exe", archive.read("Puppy/使用说明.txt").decode("utf-8-sig"))
+            self.assertEqual(archive.read("Puppy/Python-License.txt"), b"license")

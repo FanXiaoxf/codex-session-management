@@ -25,7 +25,7 @@ PROJECT = "/Users/demo/项目 #1/Atlas"
 
 class DarwinTests(unittest.TestCase):
     def setUp(self):
-        temp = self.enterContext(TemporaryDirectory(prefix="Pulse #测试 % "))
+        temp = self.enterContext(TemporaryDirectory(prefix="Puppy #测试 % "))
         self.home = Path(temp).resolve()
         # Exercise the adapters without changing the platform of stdlib imports.
         for module in ("pulse", "pulse_projects", "pulse_notices", "pulse_rpc"):
@@ -38,12 +38,21 @@ class DarwinTests(unittest.TestCase):
         os.environ["CODEX_HOME"] = str(self.home / "另一个目录")
         self.assertEqual(codex_home(), self.home / "另一个目录")
         path = selection_path()
-        self.assertEqual(path, self.home / "Library/Application Support/Pulse/projects.json")
+        self.assertEqual(path, self.home / "Library/Application Support/Puppy/projects.json")
         picked = {project_key(PROJECT)}
         save_selection(path, picked)
         self.assertEqual(load_selection(path), picked)
         self.assertNotIn("Atlas", path.read_text(encoding="utf-8"))
         self.assertFalse(codex_home().exists())
+
+    def test_renamed_app_reuses_existing_profile_without_creating_a_new_one(self):
+        current = selection_path()
+        legacy = current.parent.with_name("Pulse") / current.name
+        save_selection(legacy, {project_key(PROJECT)})
+        self.assertEqual(selection_path(), legacy)
+        self.assertFalse(current.parent.exists())
+        current.parent.mkdir()
+        self.assertEqual(selection_path(), current)
 
     def test_case_sensitive_projects_and_duplicate_names(self):
         self.assertEqual(project_key(PROJECT), project_key(PROJECT + "/src/.././"))

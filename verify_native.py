@@ -113,7 +113,7 @@ def _session(proc, work, out, question=False, manual=None):
 
     out["phase"] = "initialize"
     rpc(1, "initialize", capabilities={"experimentalApi":True}, clientInfo={"name": "pulse_native_check", "version": "1.0",
-                                     "title": "Pulse native verification"})
+                                     "title": "Puppy native verification"})
     try:
         while time.monotonic() < deadline:
             if manual is not None:

@@ -1,11 +1,11 @@
 import AppKit
 import QuartzCore
 import SwiftUI
-import PulseCore
+import PuppyCore
 import Darwin
 
 @main
-struct PulseApp {
+struct PuppyApp {
     @MainActor static func main() {
         signal(SIGPIPE, SIG_IGN)
         if CommandLine.arguments.contains("--smoke-test") { Smoke.run() }
@@ -40,16 +40,16 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                               backing: .buffered, defer: false)
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let defaults = UserDefaults.standard
-    private var anchor = PulseCore.Anchor()
+    private var anchor = PuppyCore.Anchor()
     private var dragging = false
     private var keyboard: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let saved = defaults.data(forKey: "position"),
-           let position = try? JSONDecoder().decode(PulseCore.Anchor.self, from: saved) {
+           let position = try? JSONDecoder().decode(PuppyCore.Anchor.self, from: saved) {
             anchor = position
         }
-        panel.title = "Pulse"
+        panel.title = "Puppy"
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.hidesOnDeactivate = false
@@ -82,15 +82,15 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupMenu() {
-        status.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Pulse")
-        status.button?.toolTip = "Pulse"
+        status.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Puppy")
+        status.button?.toolTip = "Puppy"
         let menu = NSMenu()
         for (name, action) in [("展开会话", #selector(expand)), ("收起为胶囊", #selector(fold)),
                                ("移到当前屏幕", #selector(reset)), ("重新连接", #selector(reconnect))] {
             menu.addItem(withTitle: name, action: action, keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 Pulse", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "退出 Puppy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         status.menu = menu
     }
 
@@ -103,7 +103,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func reset() {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
-        anchor = PulseCore.Anchor(screen: screen?.number)
+        anchor = PuppyCore.Anchor(screen: screen?.number)
         savePosition()
         expand()
     }
@@ -115,7 +115,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private func dropped() {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
                 ?? panel.screen ?? NSScreen.main else { return }
-        anchor = PulseCore.Anchor(frame: panel.frame, visible: screen.visibleFrame, screen: screen.number,
+        anchor = PuppyCore.Anchor(frame: panel.frame, visible: screen.visibleFrame, screen: screen.number,
                                   snap: !NSEvent.modifierFlags.contains(.option) && !defaults.bool(forKey: "disableSnap"))
         savePosition()
         layout(animate: false)

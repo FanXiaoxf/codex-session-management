@@ -1,4 +1,4 @@
-"""Build the single-file Windows x64 Pulse application and a shareable ZIP."""
+"""Build the single-file Windows x64 Puppy application and a shareable ZIP."""
 import argparse
 from hashlib import sha256
 import os
@@ -19,8 +19,8 @@ SHA256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 BACKEND = ("pulse.py", "pulse_alerts.py", "pulse_attention.py", "pulse_bridge.py",
            "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py",
            "pulse_sources.py", "approval_probe.py")
-VERSION = ElementTree.parse(SOURCE / "Pulse.manifest").find("{*}assemblyIdentity").get("version")
-ARCHIVE = f"Pulse-{VERSION.rsplit('.', 1)[0]}-Windows-x64.zip"
+VERSION = ElementTree.parse(SOURCE / "Puppy.manifest").find("{*}assemblyIdentity").get("version")
+ARCHIVE = f"Puppy-{VERSION.rsplit('.', 1)[0]}-Windows-x64.zip"
 
 
 def runtime_archive():
@@ -54,24 +54,24 @@ def payload(runtime, output):
 def share_zip(exe, runtime, output):
     guide = (ROOT / "windows" / "使用说明.txt").read_text(encoding="utf-8")
     with ZipFile(runtime) as python, ZipFile(output, "w", ZIP_DEFLATED) as share:
-        share.write(exe, "Pulse/Pulse.exe", compress_type=ZIP_STORED)
-        share.writestr("Pulse/使用说明.txt", guide.replace("\n", "\r\n").encode("utf-8-sig"))
-        share.writestr("Pulse/Python-License.txt", python.read("LICENSE.txt"))
+        share.write(exe, "Puppy/Puppy.exe", compress_type=ZIP_STORED)
+        share.writestr("Puppy/使用说明.txt", guide.replace("\n", "\r\n").encode("utf-8-sig"))
+        share.writestr("Puppy/Python-License.txt", python.read("LICENSE.txt"))
 
 
 def smoke(archive):
     from macos.smoke import _fixture
 
-    with tempfile.TemporaryDirectory(prefix="Pulse 便携版 ") as folder:
+    with tempfile.TemporaryDirectory(prefix="Puppy 便携版 ") as folder:
         home = Path(folder)
         env = _fixture(home)
         system = Path(os.environ["SystemRoot"])
         env["PATH"] = os.pathsep.join(map(str, (system / "System32", system)))
         with ZipFile(archive) as share:
             share.extractall(home)
-        app = home / "Pulse" / "Pulse.exe"
+        app = home / "Puppy" / "Puppy.exe"
         result = subprocess.run([app, "--check-live"], cwd=home, env=env, timeout=40)
-        cache = Path(env["LOCALAPPDATA"]) / "Pulse" / "runtime"
+        cache = Path(env["LOCALAPPDATA"]) / "Puppy" / "runtime"
         report, = cache.glob("*/build/check-live.txt")
         message = report.read_text(encoding="utf-8-sig")
         print(message, flush=True)
@@ -98,7 +98,7 @@ def main():
         folder = Path(temp)
         bundle = folder / "runtime.zip"
         payload(runtime, bundle)
-        exe = folder / "Pulse.exe"
+        exe = folder / "Puppy.exe"
         shutil.copyfile(build(bundle), exe)
         share = folder / ARCHIVE
         share_zip(exe, runtime, share)

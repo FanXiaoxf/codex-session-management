@@ -1,4 +1,4 @@
-# Pulse 审批与补充信息实测
+# Puppy 审批与补充信息实测
 
 当前复测使用项目内的 Python 3.12，环境准备见[源码版说明](README.md#源码版)。下文的历史记录保留当时的版本。
 
@@ -8,7 +8,7 @@
 
 ### 有空时双击复测
 
-1. 在官方 Codex 中显示本项目的普通会话，例如当前开发会话。保留同一项目下名为「Pulse 人工审批实测」的空闲测试会话，确保项目在 Pulse 监控范围内。
+1. 在官方 Codex 中显示本项目的普通会话，例如当前开发会话。保留同一项目下名为「Puppy 人工审批实测」的空闲测试会话，确保项目在 Puppy 监控范围内。已有的「Pulse 人工审批实测」仍可使用。两个名称只保留一个匹配项。
 2. 双击 [Verify-Desktop-Approval.cmd](Verify-Desktop-Approval.cmd)，按任意键。测试窗口会打开已有的专用会话。请仅在该聊天的输入框下方选择「请求批准」。如果没有单会话选项，或提示会影响全局，请关闭实测浮窗。
 3. 在专用会话的官方输入框发送下方指令。看到用户消息进入聊天历史后等待。脚本会切回普通会话，测量提醒并自动点击相应卡片。不要提前处理审批。
 
@@ -31,7 +31,7 @@ Windows 11，两次请求均使用真实 Codex。卡片点击由 WPF 自动化�
 | 02:28 与 02:31 两次只读日期检查 | 本轮审批人为 auto_review，命令和本轮均 completed | 审批人为 user，真实 waitingOnApproval 与命令审批请求匹配 |
 | 胶囊 | 监测到本轮结束后 406 ms 展开 | 收到原生请求后 281 ms 展开 |
 | 呼吸 | 两次亮度峰值，最终静止 | 两次亮度峰值，最终静止 |
-| 点击 | 1286 ms 内确认同一官方桌面窗口切换到完整目标 ID，事后返回原会话 | 331 ms 后已显示 Pulse 隔离审批窗口，App Server 复核同一线程、回合、请求 |
+| 点击 | 1286 ms 内确认同一官方桌面窗口切换到完整目标 ID，事后返回原会话 | 331 ms 后已显示 Puppy 隔离审批窗口，App Server 复核同一线程、回合、请求 |
 | 消失 | 点击后 500 ms 折叠 | 点击提醒后保留。用户点拒绝，收到 declined、serverRequest/resolved，未执行命令。拒绝后 340 ms 收起，距协议解除事件 335 ms |
 
 两次均观测到 142 个逻辑像素的卡片高度。以 WPF 的光晕不透明度和边缘亮度统计两次峰值，光晕范围 0.11–0.29。时间包括采样和系统调度延迟。结束提醒的显示时间从独立监听首次观察到本轮结束计算。点击跳转的计时依据和折叠动画独立，折叠可能早于官方路由日志到达。
@@ -48,15 +48,15 @@ Windows 11，2026-12-27。桌面软件包 26.1218.6710.0，自带 Codex 0.180.0-
 
 ## 2026-12-27 官方桌面跨会话测试
 
-在同一个本地项目新建「Pulse 人工审批实测」后，只向该会话发送了一次只读 `Get-Date` 审批测试指令。未编辑 `config.toml`、`hooks.json` 或审批规则。该会话确实出现在官方桌面历史和 Pulse 目录中。
+在同一个本地项目新建「Pulse 人工审批实测」后，只向该会话发送了一次只读 `Get-Date` 审批测试指令。未编辑 `config.toml`、`hooks.json` 或审批规则。该会话确实出现在官方桌面历史和 Puppy 目录中。
 
 | 本地时间 | 直接观测 |
 | --- | --- |
 | 21:15:02 | 核验窗口识别到目标会话的新轮次 |
 | 21:15:11 | 同轮 PermissionRequest 触发一次，轮次记录的审批人为 `auto_review`，浮窗状态为「权限检查」 |
 | 21:15:23 | 命令记录为 `completed`，未收到人工拒绝 |
-| 21:15:25 | Pulse 恢复显示「运行中」 |
-| 21:15:31 | Pulse 显示「本轮结束」 |
+| 21:15:25 | Puppy 恢复显示「运行中」 |
+| 21:15:31 | Puppy 显示「本轮结束」 |
 
 **结果**　本轮验证了自动审查不会误报成人工待办。由于没有人工等待事件，不能据此确认跨会话人工审批的提醒、点击跳转或处理后撤下。此前的隔离线程结果也不计入这三项。
 
@@ -64,33 +64,33 @@ Windows 11，2026-12-27。桌面软件包 26.1218.6710.0，自带 Codex 0.180.0-
 
 核验期间发现，新会话的初始化记录可能超过原先的 96 KiB 读取范围，导致首轮审批人无法识别。已改为逐行读取，最多查看 48 行、1 MiB，仍要求准确匹配轮次 ID。回读实测会话首轮和测试轮均得到 `auto_review`。
 
-官方[会话权限说明](https://learn.chatgpt.com/docs/permission-modes)提供输入框下方的「请求批准」选项。当前桌面连接工具没有为指定会话设置审批人的参数。核验时以目标轮次的实际记录为准。测试窗口可从另一个本机 Codex 会话运行 `.\Pulse-Python.cmd -B -X utf8 verify_live_alert.py --approval --thread <测试会话ID> --timeout 230`，它不会主动发送命令。指定线程需在当前监控范围内。脚本等待新轮次，并对照 Hook、桌面路由和命令拒绝记录。
+官方[会话权限说明](https://learn.chatgpt.com/docs/permission-modes)提供输入框下方的「请求批准」选项。当前桌面连接工具没有为指定会话设置审批人的参数。核验时以目标轮次的实际记录为准。测试窗口可从另一个本机 Codex 会话运行 `.\Puppy-Python.cmd -B -X utf8 verify_live_alert.py --approval --thread <测试会话ID> --timeout 230`，它不会主动发送命令。指定线程需在当前监控范围内。脚本等待新轮次，并对照 Hook、桌面路由和命令拒绝记录。
 
 ## 2026-12-27 晚间实时核验
 
-使用真实请求和 Pulse 的悬浮卡片做了两次测试。以下是本机单次观测值，包含界面轮询与展开动画。两个测试窗口都使用自动单击卡片的方式，回复和拒绝由用户本人完成。0.4.1 保留未处理请求，点击卡片或会话行不会将它们标为已处理。
+使用真实请求和 Puppy 的悬浮卡片做了两次测试。以下是本机单次观测值，包含界面轮询与展开动画。两个测试窗口都使用自动单击卡片的方式，回复和拒绝由用户本人完成。0.4.1 保留未处理请求，点击卡片或会话行不会将它们标为已处理。
 
 | 环节 | 官方桌面会话的补充信息 | 真实隔离线程的人工审批 |
 | --- | --- | --- |
 | 触发 | 当前桌面聊天发出结构化提问 | 桌面自带引擎启动临时只读线程，真实模型申请运行 `Get-Date` |
 | 提醒展开 | 提问记录生成后 1.667 秒 | 原生审批请求到达后 1.000 秒 |
-| 点击目标 | 先切换到另一已读会话，再单击「待回复」。0.641 秒后匹配同一窗口的完整目标路由 | 单击「待审批」后在同一 App Server 复核线程并显示 Pulse 的隔离审批窗口，耗时 0.109 秒 |
+| 点击目标 | 先切换到另一已读会话，再单击「待回复」。0.641 秒后匹配同一窗口的完整目标路由 | 单击「待审批」后在同一 App Server 复核线程并显示 Puppy 的隔离审批窗口，耗时 0.109 秒 |
 | 用户操作 | 21:06:26 已观察到同轮、同一问题 ID 和下标的用户回复 | 21:09:45 用户点击「拒绝」，收到匹配的 `serverRequest/resolved` 和 `declined`，命令未执行 |
 | 卡片清除 | 回复记录生成后 1.305 秒，原会话仍在运行 | 手动拒绝后 0.969 秒，距协议解除事件 0.875 秒 |
 
-**验证边界**　当前桌面会话的权限请求实际进入 `auto_review`，Pulse 只显示「权限检查」。用户选择在另外的真实临时线程中拒绝。该线程由测试客户端通过标准输入输出连接，启用只读沙盒，`thread/read` 返回 `waitingOnApproval`，同一回合的用户级 Hook 命中一次。此路径验证了真实审批事件、卡片和对应的测试窗口。临时线程未加入桌面历史，官方桌面中其他项目的人工审批卡片及其跨进程跳转仍待验证。桌面审批策略和项目设置均未更改。
+**验证边界**　当前桌面会话的权限请求实际进入 `auto_review`，Puppy 只显示「权限检查」。用户选择在另外的真实临时线程中拒绝。该线程由测试客户端通过标准输入输出连接，启用只读沙盒，`thread/read` 返回 `waitingOnApproval`，同一回合的用户级 Hook 命中一次。此路径验证了真实审批事件、卡片和对应的测试窗口。临时线程未加入桌面历史，官方桌面中其他项目的人工审批卡片及其跨进程跳转仍待验证。桌面审批策略和项目设置均未更改。
 
 复测时 `verify_live_alert.py` 只监听当前 `CODEX_THREAD_ID` 的当前轮次，需在监听期间收到一条真实结构化提问。它会打开一条已读结束会话，再点提醒返回。脚本只输出时刻、脱敏标识和核验结果。另一个脚本 `verify_manual.py` 会消耗真实模型额度，只有手动点「拒绝」才会发送拒绝决定，关闭或超时会取消临时回合。测试窗口没有批准入口。
 
 ```powershell
-.\Pulse-Python.cmd -B -X utf8 verify_live_alert.py --timeout 220
+.\Puppy-Python.cmd -B -X utf8 verify_live_alert.py --timeout 220
 $cli = Join-Path (Get-AppxPackage -Name OpenAI.Codex).InstallLocation 'app\resources\codex.exe'
-.\Pulse-Python.cmd -B -X utf8 verify_manual.py --cli $cli
+.\Puppy-Python.cmd -B -X utf8 verify_manual.py --cli $cli
 ```
 
 ## 如何使用
 
-打开 [Pulse.cmd](Pulse.cmd)，选择“待处理”。点击对应行回到 Codex。Pulse 不会替用户做出决策。窗口默认每 1.5 秒刷新，桌面端落盘也会产生延迟。收起后的待处理数字按会话去重，包含待回复、待审批、需核实审批和失败。
+打开 [Puppy.cmd](Puppy.cmd)，选择“待处理”。点击对应行回到 Codex。Puppy 不会替用户做出决策。窗口默认每 1.5 秒刷新，桌面端落盘也会产生延迟。收起后的待处理数字按会话去重，包含待回复、待审批、需核实审批和失败。
 
 | 看到的状态 | 实际含义 | 下一步 |
 | --- | --- | --- |
@@ -104,16 +104,16 @@ $cli = Join-Path (Get-AppxPackage -Name OpenAI.Codex).InstallLocation 'app\resou
 ## 0.2 版本的四组基线证据
 
 1. **桌面异步问题。** 01:19:03，本次开发会话从运行中变为待回复。01:19:28，收到用户对监听器安装范围的实际选择，恢复为运行中。另 21 条桌面会话未出现误报。问题挂起期间，桌面清单依旧返回 active 和空的 activeFlags。仅检查运行标记会漏掉这类问题。
-2. **桌面自动审查。** 本机自带 hooks/list 识别三项用户 Hook，均启用且为 trusted。01:26:29，PermissionRequest 与当前桌面会话的线程、回合 ID 均匹配，Pulse 读到同轮 auto_review 策略，显示“权限检查”。01:26:53 恢复运行，全程没有计为待人工审批。该时间包含工具执行，不是审批耗时。
-3. **真实模型人工审批。** 用桌面自带引擎和当前登录，发起独立临时只读线程。模型请求对 Get-Date 进行人工审批。等待时，Hook 记录与该线程和回合精确匹配，thread/loaded/list 找到目标，thread/read 返回 waitingOnApproval，原生 requestApproval 和 Pulse 的待审批判断均出现。测试客户端只拒绝这条临时请求，收到 serverRequest/resolved，命令状态为 declined，待办清空。没有执行 Get-Date。最初用独立 CLI 发起的尝试失败，未计为通过。
-4. **真实模型同步问题。** 第一次在计划模式未获得结构化请求。改为仅在临时进程中启用 default_mode_request_user_input 后，模型发出 item/tool/requestUserInput，PreToolUse 记录一次，读取到 waitingOnUserInput，Pulse 识别待回复。测试中断该临时回合后发现 resolved，状态清除。没有收到 PostToolUse，所以监听器也会在终态和换轮时清理，不会永远等待回调。
+2. **桌面自动审查。** 本机自带 hooks/list 识别三项用户 Hook，均启用且为 trusted。01:26:29，PermissionRequest 与当前桌面会话的线程、回合 ID 均匹配，Puppy 读到同轮 auto_review 策略，显示“权限检查”。01:26:53 恢复运行，全程没有计为待人工审批。该时间包含工具执行，不是审批耗时。
+3. **真实模型人工审批。** 用桌面自带引擎和当前登录，发起独立临时只读线程。模型请求对 Get-Date 进行人工审批。等待时，Hook 记录与该线程和回合精确匹配，thread/loaded/list 找到目标，thread/read 返回 waitingOnApproval，原生 requestApproval 和 Puppy 的待审批判断均出现。测试客户端只拒绝这条临时请求，收到 serverRequest/resolved，命令状态为 declined，待办清空。没有执行 Get-Date。最初用独立 CLI 发起的尝试失败，未计为通过。
+4. **真实模型同步问题。** 第一次在计划模式未获得结构化请求。改为仅在临时进程中启用 default_mode_request_user_input 后，模型发出 item/tool/requestUserInput，PreToolUse 记录一次，读取到 waitingOnUserInput，Puppy 识别待回复。测试中断该临时回合后发现 resolved，状态清除。没有收到 PostToolUse，所以监听器也会在终态和换轮时清理，不会永远等待回调。
 
 后两组是同版本引擎中的真实临时线程。它们没有加入桌面历史或向用户的现有任务发送消息。未在既有桌面窗口中触发一条由本人点击批准或拒绝的人工审批，也未修改当前自动审查策略。默认控制套接字此前不可用，外部应用无法单靠 hooks/list 读取所有活动审批。桌面没有直连时按 Hook 证据保守显示。
 
 ## 数据路径与隐私
 
 - 用户级文件为 `%USERPROFILE%\.codex\hooks.json`，监听器在同目录的 `pulse-observer\pulse_listener.py`。PermissionRequest 不限制工具，PreToolUse 和 PostToolUse 只匹配 `^request_user_input$`。程序不向钩子调用者返回批准、拒绝或改写指令。
-- `pulse-observer\events.sqlite` 只记录时间、事件类别、线程和回合标识、可用时的调用标识。没有写入问题、回答、命令参数和工具输出。只读取最近 24 小时事件，每次写入会清理超过 24 小时的旧行。退出 Pulse 后，受信任的 Hook 仍可记录这些事件，直至卸载或禁用。
+- `pulse-observer\events.sqlite` 只记录时间、事件类别、线程和回合标识、可用时的调用标识。没有写入问题、回答、命令参数和工具输出。只读取最近 24 小时事件，每次写入会清理超过 24 小时的旧行。退出 Puppy 后，受信任的 Hook 仍可记录这些事件，直至卸载或禁用。
 - `thread_history_1.sqlite` 中的异步问题按同一线程、同一回合、调用标识和问题序号关联。回答必须是匹配的 `send_user_message_question_reply` 结构。普通问号、聊天中的代码示例、工具回执和子任务完成都不会直接使其进入或退出待处理。
 - 本机 PermissionRequest 实测没有调用 ID。没有明确请求 ID 时，工具后续活动用于收回暂时的检查提示，多工具并发可能造成漏报。未确认线索的提示有时间限制。结构化问题依赖当前桌面存储格式，纯文字追问、外部登录窗口及部分 MCP 交互无法可靠覆盖。
 
@@ -121,12 +121,12 @@ $cli = Join-Path (Get-AppxPackage -Name OpenAI.Codex).InstallLocation 'app\resou
 
 安装可选 Hook 时，Python 解释器和监听脚本的绝对路径都不能含空格或 shell 特殊字符。用项目虚拟环境安装时，请同时检查项目路径和 Codex 主目录。浮窗的只读会话监测无需安装 Hook。
 
-已按用户选择安装至当前用户级。双击 [Uninstall-Pulse-Hooks.cmd](Uninstall-Pulse-Hooks.cmd) 或执行下列卸载命令。卸载程序按登记的命令删除 Pulse 的条目、未修改的监听脚本和事件缓存，保留其他 Hook，不修改 Codex 自己保存的信任记录。异步问题的本地只读监听仍可工作。
+已按用户选择安装至当前用户级。双击 [Uninstall-Puppy-Hooks.cmd](Uninstall-Puppy-Hooks.cmd) 或执行下列卸载命令。卸载程序按登记的命令删除 Puppy 的条目、未修改的监听脚本和事件缓存，保留其他 Hook，不修改 Codex 自己保存的信任记录。异步问题的本地只读监听仍可工作。
 
 ```powershell
-.\Pulse-Python.cmd -I -B manage_hooks.py status
-.\Pulse-Python.cmd -I -B manage_hooks.py uninstall
-.\Pulse-Python.cmd -I -B manage_hooks.py install
+.\Puppy-Python.cmd -I -B manage_hooks.py status
+.\Puppy-Python.cmd -I -B manage_hooks.py uninstall
+.\Puppy-Python.cmd -I -B manage_hooks.py install
 ```
 
 三条命令分别用于查询、卸载、重新安装，按需要单独运行。重新安装后按客户端提示审阅。若正在运行的会话没有重载设置，请在下个回合或新会话核对。见 [Codex Hooks](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks) 和 [App Server](https://learn.chatgpt.com/docs/app-server#approvals)。
@@ -134,15 +134,15 @@ $cli = Join-Path (Get-AppxPackage -Name OpenAI.Codex).InstallLocation 'app\resou
 下列命令只做本机测试或观察，不请求真实模型。
 
 ```powershell
-.\Pulse-Python.cmd -B -X utf8 -m unittest discover -v
-.\Pulse-Python.cmd -B pulse.py --watch 60
-.\Pulse-Python.cmd -B -X utf8 check_window.py
+.\Puppy-Python.cmd -B -X utf8 -m unittest discover -v
+.\Puppy-Python.cmd -B pulse.py --watch 60
+.\Puppy-Python.cmd -B -X utf8 check_window.py
 ```
 
 如需重跑真实模型专项实验，以下每条验证命令都会消耗模型额度。它们只处理自己建立的临时线程，审批实验拒绝测试请求，提问实验中断回合。
 
 ```powershell
 $cli = Join-Path (Get-AppxPackage -Name OpenAI.Codex).InstallLocation 'app\resources\codex.exe'
-.\Pulse-Python.cmd -B -X utf8 verify_native.py --cli $cli
-.\Pulse-Python.cmd -B -X utf8 verify_native.py --cli $cli --question
+.\Puppy-Python.cmd -B -X utf8 verify_native.py --cli $cli
+.\Puppy-Python.cmd -B -X utf8 verify_native.py --cli $cli --question
 ```

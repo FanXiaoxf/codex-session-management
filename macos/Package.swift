@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Pulse",
+    name: "Puppy",
     platforms: [.macOS(.v13)],
     targets: [
-        .target(name: "PulseCore"),
-        .executableTarget(name: "Pulse", dependencies: ["PulseCore"]),
-        .testTarget(name: "PulseTests", dependencies: ["PulseCore"])
+        .target(name: "PuppyCore"),
+        .executableTarget(name: "Puppy", dependencies: ["PuppyCore"]),
+        .testTarget(name: "PuppyTests", dependencies: ["PuppyCore"])
     ]
 )
