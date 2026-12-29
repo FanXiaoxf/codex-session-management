@@ -680,7 +680,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
             y = idx * row_height
             color = {"失败": "#c33636", "待审批": "#9b5100", "待回复": "#7c46bd",
                      "核实审批":"#965800", "权限检查":"#486ab0",
-                     "运行中": BLUE, "本轮结束": "#10805a"}.get(row["status"], MUTED)
+                     "运行中": BLUE, "重连中": BLUE, "本轮结束": "#10805a"}.get(row["status"], MUTED)
             canvas.create_rectangle(0, y, w, y+px(74), fill="white", outline="")
             canvas.create_oval(px(11), y+px(15), px(19), y+px(23), fill=color, outline="")
             title = "会话 " + row["id"][-6:] if hidden else row["title"] or row["id"][-8:]

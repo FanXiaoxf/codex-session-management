@@ -1,5 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-python.exe -I -B "%~dp0manage_hooks.py" uninstall
+call "%~dp0Pulse-Python.cmd" -I -B manage_hooks.py uninstall
+set "result=%errorlevel%"
 pause
+exit /b %result%

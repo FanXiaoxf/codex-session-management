@@ -10,7 +10,7 @@ from urllib.request import urlopen
 from xml.etree import ElementTree
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 
-from pulse_desktop import ROOT, SOURCE, build
+from pulse_desktop import ROOT, SOURCE, build, require_python312
 
 
 PYTHON = "python-3.12.10-embed-amd64.zip"
@@ -80,7 +80,8 @@ def smoke(archive):
             raise RuntimeError("Packaged app did not load both fixture sessions")
         # Exercise imports used by optional features that the live check leaves idle.
         subprocess.run([report.parents[1] / "python.exe", "-B", "-c",
-                        "import approval_probe, pulse_bridge, sqlite3, ssl"],
+                        "import sys, approval_probe, pulse_bridge, sqlite3, ssl; "
+                        "sys.exit(sys.version_info[:2] != (3, 12))"],
                        cwd=home, env=env, check=True, timeout=10)
 
 
@@ -88,6 +89,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Test the packaged GUI with synthetic Codex data")
     options = parser.parse_args()
+    require_python312()
     (ROOT / "build").mkdir(exist_ok=True)
     runtime = runtime_archive()
     dist = ROOT / "dist"

@@ -1,6 +1,6 @@
 # Pulse for Mac · 源码预览版
 
-若只需转发应用，可使用 [macOS 通用预览包](../dist/Pulse-0.7.0-macOS-Universal.zip)，内含 Apple 芯片和 Intel 两种架构的程序。此包使用 AppKit 和 WebKit，详见[便携版说明](portable/使用说明.txt)。下面介绍的是独立的 SwiftUI 源码版本。
+若只需转发应用，可使用 [GitHub Releases](https://github.com/FanXiaoxf/codex-session-management/releases) 中的 macOS 通用预览包，或按[打包说明](portable/README.md)构建当前源码。此包使用 AppKit 和 WebKit，支持 Apple 芯片和 Intel，详见[便携版说明](portable/使用说明.txt)。下面介绍的是独立的 SwiftUI 源码版本。
 
 在「… → 会话来源」勾选 Codex、DSH 或 WorkBuddy。默认只启用 Codex。需要只保留另一个来源时，先开启它，再取消 Codex。来源偏好保存在 `~/Library/Application Support/Pulse/sources.json`。
 
@@ -8,20 +8,20 @@
 
 ## 在 Mac 上启动
 
-需要 macOS 13 或更新版本、Swift 5.9 或更新版本的 Apple 开发工具（例如 Xcode 15 及以上）、带 SQLite 的 Python 3.11+。使用本机架构编译，无第三方 Swift 包和 Python 包。先在要使用的客户端创建本地会话。
+需要 macOS 13 或更新版本、Swift 5.9 或更新版本的 Apple 开发工具（例如 Xcode 15 及以上）、带 SQLite 的 Python 3.12。使用本机架构编译，无第三方 Swift 包和 Python 包。先在要使用的客户端创建本地会话。
 
 解压后打开终端，输入 `cd `，把包含 `pulse.py` 的文件夹拖入终端，按回车。检查工具版本并构建。
 
 ```bash
 xcrun swift --version
-python3 --version
-python3 -B macos/build.py --check --run
+python3.12 --version
+python3.12 -B macos/build.py --check --run
 ```
 
-- `--check` 先执行 Swift 单元测试。日常构建可双击根目录的 `Pulse-Mac.command` 或运行 `python3 -B pulse.py`。
+- `--check` 先执行 Swift 单元测试。日常构建可双击根目录的 `Pulse-Mac.command` 或运行 `python3.12 -B pulse.py`。
 - 每次构建都会生成本机临时签名，检查签名，再让原生程序读取独立的模拟数据库。程序会筛选项目、关闭提醒并恢复范围。通过后，应用会放到 `macos/dist/Pulse.app`。下次可以直接双击该应用。
 - 应用使用构建时的 Python 绝对路径。移动解释器、删除虚拟环境或修改代码后，请退出 Pulse 再构建。此包只供本机构建使用，未经开发者签名和公证。
-- 如果 Python 3.11+ 的命令是 `python3.12` 等，请替换命令里的 `python3`。不需要 Tk。找不到 `xcrun` 时，可先安装 Apple 开发工具。
+- `Pulse-Mac.command` 优先使用项目中的 `.venv/bin/python`，否则调用 `python3.12`。可用 `uv venv --python 3.12 .venv` 准备环境，再用 `source .venv/bin/activate` 激活。不需要 Tk。找不到 `xcrun` 时，可先安装 Apple 开发工具。
 
 ## 使用浮窗
 
@@ -38,10 +38,10 @@ python3 -B macos/build.py --check --run
 
 ## 本地数据和故障排查
 
-- 默认读取 `~/.codex`。如需自定义目录，从终端运行 `CODEX_HOME="/absolute/path" python3 -B macos/build.py --run`。从 Finder 启动通常不会继承终端里的自定义变量。
-- DSH、WorkBuddy 的数据目录分别为 `~/.dsh` 和 `~/.workbuddy`，可用 `DSH_HOME` 和 `WORKBUDDY_HOME` 指定。监控项目保存在 `~/Library/Application Support/Pulse/projects.json`，只存项目路径摘要和筛选条件。监听进程只读已启用的索引，不自动注册 Hook 或执行审批。
+- 默认读取 `~/.codex`。如需自定义目录，从终端运行 `CODEX_HOME="/absolute/path" python3.12 -B macos/build.py --run`。从 Finder 启动通常不会继承终端里的自定义变量。
+- DSH、WorkBuddy 的数据目录分别为 `~/.dsh` 和 `~/.workbuddy`，可用 `DSH_HOME` 和 `WORKBUDDY_HOME` 指定。监控项目保存在 `~/Library/Application Support/Pulse/projects.json`，只存项目路径摘要和筛选条件。外观、位置和隐私选项由 macOS 用户偏好保存。隐私模式只控制显示。监听进程只读已启用的索引，不自动注册 Hook 或执行审批。
 - 列表依赖 `sqlite/codex.db` 的本机桌面目录和 `state_5.sqlite` 中的未归档线程。缺少 `thread_history_1.sqlite` 时，本轮状态可能只显示「待核实」或「未知」。这些索引会随 Codex 版本变化。桌面端缺少共享通道或本机没有 `codex` 命令时，实时审批提示可能不完整，请保留官方通知。
-- 同步报错时先确认 Codex 桌面端已有本地会话，再点击刷新。可以在源码目录运行 `python3 -B pulse.py --summary` 检查统计。项目设置损坏时会暂时隐藏全部会话，请在右上角重新选择。
+- 同步报错时先确认 Codex 桌面端已有本地会话，再点击刷新。可以在源码目录运行 `python3.12 -B pulse.py --summary` 检查统计。项目设置损坏时会暂时隐藏全部会话，请在右上角重新选择。
 - 点击跳转时，系统接收 `codex://threads/…` 只表明链接已交给系统。请在 Codex 核对实际打开的聊天。如果点击无效，先确认安装了可处理该链接的桌面端。
 
 ## 复测
@@ -49,9 +49,9 @@ python3 -B macos/build.py --check --run
 在项目根目录运行以下命令。前两条使用模拟数据，最后一条单独复测已有的应用包。测试不会发送消息、批准请求或改动真实的项目选择。
 
 ```bash
-python3 -B -m unittest discover
-python3 -B macos/build.py --check
-python3 -B macos/smoke.py macos/dist/Pulse.app
+python3.12 -B -m unittest discover
+python3.12 -B macos/build.py --check
+python3.12 -B macos/smoke.py macos/dist/Pulse.app
 ```
 
 Mac 实机还需要核对以下行为。

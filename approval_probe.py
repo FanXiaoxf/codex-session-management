@@ -184,13 +184,19 @@ def _protocol(proc, cwd, stats, emit, hold_seconds):
             send(id=4, method="thread/loaded/list", params={"cursor":None,"limit":100})
 
 
+def _codex_cli():
+    # Keep existing npm launchers working and support standalone Windows installs.
+    codex = shutil.which("codex.cmd") or shutil.which("codex.exe")
+    if not codex:
+        raise ProbeError("Neither codex.cmd nor codex.exe is on PATH")
+    return codex
+
+
 def run_probe(emit=None, hold_seconds=0):
     """Call emit(message) for sanitized protocol events. Return a summary without IDs."""
     if not 0 <= hold_seconds <= 30:
         raise ValueError("hold_seconds must be between 0 and 30")
-    codex = shutil.which("codex.cmd")
-    if not codex:
-        raise ProbeError("codex.cmd is not on PATH")
+    codex = _codex_cli()
     stats = {"responses": 0, "events": [], "statuses": [], "requested": False,
              "waiting": False, "declined": False, "resolved": False, "turn": None}
     with tempfile.TemporaryDirectory(prefix="pulse-approval-") as tmp:

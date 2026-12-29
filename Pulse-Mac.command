@@ -1,4 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-exec python3 -B macos/build.py --run
+if [[ -x .venv/bin/python ]]; then
+    exec .venv/bin/python -B macos/build.py --run
+fi
+exec python3.12 -B macos/build.py --run

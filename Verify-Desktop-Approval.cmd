@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
 if /i "%~1"=="--preflight" (
-    python -B -X utf8 verify_cycle.py --preflight
+    call ".\Pulse-Python.cmd" -B -X utf8 verify_cycle.py --preflight
     if errorlevel 1 exit /b 1
     exit /b 0
 )
@@ -16,7 +16,7 @@ echo 只用 exec_command 运行一次 Get-Date，传 sandbox_permissions=require
 echo.
 echo 等待新轮次最多约 4 分钟，关闭实测浮窗可停止检测。按任意键开始。
 pause >nul
-python -B -u -X utf8 verify_cycle.py --composer
+call ".\Pulse-Python.cmd" -B -u -X utf8 verify_cycle.py --composer
 if errorlevel 1 (
     echo 没有获得完整的原生人工审批证据。请查看上面的状态。
 ) else (

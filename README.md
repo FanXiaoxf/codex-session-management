@@ -1,5 +1,7 @@
 # Pulse · Codex、DSH 和 WorkBuddy 会话浮窗
 
+在 [GitHub Releases](https://github.com/FanXiaoxf/codex-session-management/releases) 下载已发布的便携版。下文介绍 0.7.0 源码版，使用多来源功能前请核对下载的版本号。
+
 ## 选择会话来源
 
 打开「… → 会话来源」，勾选一个或多个客户端，点「应用」。首次启动和旧版升级都只启用 Codex。可以只选 DSH 或 WorkBuddy，无需安装 Codex。当前项目和时间筛选继续生效。如果启用后看不到新来源，先把项目切到「全部项目」，会话时间切到「不限」。
@@ -20,21 +22,30 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 
 ## macOS
 
-**macOS 通用预览版**　下载 [Pulse-0.7.0-macOS-Universal.zip](dist/Pulse-0.7.0-macOS-Universal.zip)，在 Mac 上解压，将 `Pulse.app` 拖到「应用程序」，双击打开。适用于 macOS 13+ 的 Apple 芯片和 Intel 机型，已内置 Python。采用 AppKit 和 WebKit，在 Windows 上交叉构建，只有临时签名，未经 Apple 公证或 Mac 实机验证。详见[使用说明](macos/portable/使用说明.txt)。
+**macOS 通用预览版**　按[打包说明](macos/portable/README.md)构建 `dist/Pulse-0.7.0-macOS-Universal.zip`，在 Mac 上解压，将 `Pulse.app` 拖到「应用程序」，双击打开。适用于 macOS 13+ 的 Apple 芯片和 Intel 机型，已内置 Python。采用 AppKit 和 WebKit，在 Windows 上交叉构建，只有临时签名，未经 Apple 公证或 Mac 实机验证。详见[使用说明](macos/portable/使用说明.txt)。
 
-另有 [SwiftUI 源码预览版](macos/README.md)，供在 Mac 上使用 Swift 5.9+ 和 Python 3.11+ 本地构建。
+另有 [SwiftUI 源码预览版](macos/README.md)，供在 Mac 上使用 Swift 5.9+ 和 Python 3.12 本地构建。
 
 ## Windows 11
 
 ### 便携版 · Windows x64
 
-分享时直接发送 [Pulse-0.7.0-Windows-x64.zip](dist/Pulse-0.7.0-Windows-x64.zip)。解压并双击 `Pulse.exe`，在「… → 会话来源」选择已使用的客户端。也可单独使用 [Pulse.exe](dist/Pulse.exe)。无需安装 Python，无需管理员权限。程序未签名，使用前请核实来源。
+从源码构建后，可分享 `dist/Pulse-0.7.0-Windows-x64.zip`，也可单独使用 `dist/Pulse.exe`。收到压缩包后，请先解压，再双击 `Pulse.exe`，在「… → 会话来源」选择已使用的客户端。无需安装 Python，无需管理员权限。程序未签名，使用前请核实来源。
 
 程序会使用接收者自己的本机会话和设置。首次启动时会将内置运行文件释放到 `%LOCALAPPDATA%\Pulse\runtime`，后续启动会校验和复用。开机自启动默认关闭，便携版开启后指向当前的 `Pulse.exe`。移动前请先关闭自启动。详见[便携版使用说明](windows/使用说明.txt)。
 
-开发者可在 Windows 11 x64 项目目录运行 `python -B pack_windows.py --check` 生成上述两个文件。需要 Python 3.11+ 和系统自带的 .NET Framework 编译器。首次构建会下载并校验 [Python 3.12.10 官方 Windows x64 嵌入包](https://www.python.org/downloads/release/python-31210/)。离线构建可预先将 `python-3.12.10-embed-amd64.zip` 放入 `build` 目录。`--check` 会从分享包解压程序，用临时会话库验证浮窗和托盘，成功后写入 `dist`。
+开发者可在 Windows 11 x64 项目目录运行 `.\Pulse-Python.cmd -B pack_windows.py --check` 生成上述两个文件。需要 Python 3.12 和系统自带的 .NET Framework 编译器。首次构建会下载并校验 [Python 3.12.10 官方 Windows x64 嵌入包](https://www.python.org/downloads/release/python-31210/)。离线构建可预先将 `python-3.12.10-embed-amd64.zip` 放入 `build` 目录。`--check` 会从分享包解压程序，用临时会话库验证浮窗和托盘，成功后写入 `dist`。
 
 ### 源码版
+
+源码运行、单元测试和打包都使用 Python 3.12.x。项目根目录的 [.python-version](.python-version) 供 uv 选择版本。Windows 启动脚本优先使用项目的 `.venv`，没有虚拟环境时会检查 PATH 上的 `python.exe`。版本不符会停止并提示。旧版 Tk 窗口还需要 Tkinter。
+
+首次准备环境时，可在项目根目录运行 `uv venv --python 3.12 .venv`。如果已用 Windows Python 启动器安装了 3.12，也可以运行 `py -3.12 -m venv .venv`。无需更改系统默认 Python。用 PowerShell 在项目根目录检查版本并运行测试。
+
+```powershell
+.\Pulse-Python.cmd --version
+.\Pulse-Python.cmd -B -X utf8 -m unittest discover -v
+```
 
 **官方桌面审批复测**　先在 Codex 显示本项目的普通聊天，双击 [Verify-Desktop-Approval.cmd](Verify-Desktop-Approval.cmd)。脚本会打开已有的「Pulse 人工审批实测」会话，等待你从该聊天发送只读指令。详见[步骤和验证边界](ATTENTION.md)。这条路径仍待真人完成验证。
 
@@ -44,9 +55,11 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 >
 > **外观与位置**　右击胶囊或点面板右下角「…」，进入「外观与位置」。浮窗不透明度可选 70%、80%、90%、100%，胶囊有小、标准、大三档，提醒卡片随之缩放。设置即时生效并在重启后保留。深色外观、减少动态效果、提醒呼吸光、边缘磁吸和避让输入光标也在这里。
 >
-> 跨屏拖动时，在目标屏幕上松开鼠标，浮窗会适应该屏幕的缩放比例和可用空间。拖到屏幕边缘松手会自动吸附，按住 Alt 松手可跳过磁吸。胶囊记住所在显示器和相对位置，自动避让系统能识别的输入光标。新提醒会从胶囊展开，状态色轻亮两次后静止。
+> 跨屏拖动时，在目标屏幕上松开鼠标，浮窗会适应该屏幕的缩放比例和可用空间。拖到屏幕边缘松手会自动吸附，往屏幕内侧轻拖即可脱离。按住 Alt 松手可跳过磁吸。胶囊记住所在显示器和相对位置，自动避让系统能识别的输入光标。新提醒会从胶囊展开，状态色轻亮两次后静止。
 >
 > **快速切换**　点击胶囊里的铃铛、波形、对勾分别打开「待处理」「运行中」「已结束」，点右侧箭头查看全部。悬停可预览最多三条会话。点提醒卡片可打开对应客户端，点「下一条」浏览队列，点 × 只关闭当前提醒。未处理的审批和提问在跳转后继续保留。
+>
+> **重连中与待核实**　如果 Codex 本轮仍在进行，且最近 90 秒内有这条会话的响应重试记录，列表会显示「重连中」，胶囊仍把它计入「运行中」。本轮有新进展或已结束时，按新状态显示。明确的审批和提问优先。「待核实」表示现有记录不足以判断当前状态，只在「全部」里显示。关闭隐私模式后，将鼠标停在会话行上可查看原因。
 >
 > **搜索和置顶**　点放大镜或按 Ctrl+F 搜索会话标题或项目名，按 Esc 退出搜索。隐藏标题时只能搜索显示的编号。点会话右侧图钉或右击会话可置顶和取消置顶。置顶顺序在重启后保留，置顶项仍受项目、时间、状态和搜索条件限制。搜索仅影响列表和标签数字，胶囊及提醒范围保持不变。
 >
@@ -66,7 +79,7 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 >
 > 「关闭时转入后台」默认关闭。开启后按 Alt+F4 或从任务栏关闭窗口会将 Pulse 移到托盘，应用会记住这项设置。要停止监听，请选「退出 Pulse」。
 >
-> 默认界面使用系统自带的 WPF，Python 3.11 负责读取本地会话。兼容模式运行 `python -B pulse.py --tk`。官方桌面实时连接不可用时，人工审批线索标为“核实审批”。详见[实测与使用说明](POC.md)及[审批与提问专项记录](ATTENTION.md)。下文还包含后续设计提案。
+> 默认界面使用系统自带的 WPF，Python 3.12 负责读取本地会话。兼容模式运行 `.\Pulse-Python.cmd -B pulse.py --tk`。官方桌面实时连接不可用时，人工审批线索标为“核实审批”。详见[实测与使用说明](POC.md)及[审批与提问专项记录](ATTENTION.md)。下文还包含后续设计提案。
 
 | 浅色 | 深色 |
 | --- | --- |

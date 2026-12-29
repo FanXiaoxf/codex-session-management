@@ -8,7 +8,7 @@ extension Session {
         case "待回复", "待确认": return "questionmark.bubble"
         case "核实审批", "权限检查": return "shield"
         case "失败": return "exclamationmark.triangle"
-        case "运行中": return "waveform"
+        case "运行中", "重连中": return "waveform"
         case "本轮结束": return "checkmark.circle"
         case "已中断": return "stop.circle"
         default: return "questionmark.circle"
@@ -20,7 +20,7 @@ extension Session {
         case "待审批", "核实审批", "权限检查": return .orange
         case "待回复", "待确认": return .purple
         case "失败": return .red
-        case "运行中": return .blue
+        case "运行中", "重连中": return .blue
         case "本轮结束": return .mint
         default: return .secondary
         }

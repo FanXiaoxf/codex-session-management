@@ -134,4 +134,7 @@ if __name__=="__main__":
     parser.add_argument("action",choices=("install","uninstall","status"))
     if not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding="utf8")
-    print(manage(home(),parser.parse_args().action))
+    action = parser.parse_args().action
+    if action == "install" and sys.version_info[:2] != (3, 12):
+        parser.error("请使用 Python 3.12 安装 Pulse Hook。")
+    print(manage(home(),action))

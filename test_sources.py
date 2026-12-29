@@ -97,6 +97,21 @@ class Sources(unittest.TestCase):
         self.assertEqual(len(bridge.rows), 3)
         self.assertEqual(load_sources(self.config), PROVIDERS)
 
+    def test_retry_only_affects_codex_when_sources_share_a_session_id(self):
+        self.write_dsh(RUNNING, opened=1)
+        self.insert_wb(RUNNING, state="pending")
+        with closing(sqlite3.connect(self.monitor.home / "logs_2.sqlite")) as logs:
+            logs.execute("CREATE TABLE logs(id INTEGER PRIMARY KEY, thread_id, ts, target, feedback_log_body)")
+            logs.execute("INSERT INTO logs VALUES(1,?,?,?,?)",
+                         (RUNNING, self.now, "codex_core::responses_retry", "retrying response stream"))
+            logs.commit()
+        bridge = self.start()
+        snapshot = bridge.snapshot()
+        states = {r["provider"]: (r["status"], r["group"]) for r in snapshot["rows"]
+                  if r["id"].endswith(RUNNING)}
+        self.assertEqual(states, {"Codex": ("重连中", 2), "DSH": ("运行中", 2), "WorkBuddy": ("待确认", 1)})
+        self.assertEqual({a["id"] for a in snapshot["alerts"]}, {QUESTION, "workbuddy:" + RUNNING})
+
     def test_offline_source_does_not_block_others_or_keep_disabled_rows(self):
         self.insert_wb(state="pending")
         self.monitor.home = self.home / "absent"

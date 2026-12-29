@@ -120,7 +120,8 @@ function act(op,row) { send(op,{id:row.id,token:row.token}); }
 function rowView(r,pinned) {
   const style = ({
     "待审批":["shield","orange"],"核实审批":["shield","orange"],"权限检查":["shield","orange"],
-    "待回复":["reply","purple"],"待确认":["reply","purple"],"运行中":["running","blue"],"本轮结束":["done","green"],
+    "待回复":["reply","purple"],"待确认":["reply","purple"],"运行中":["running","blue"],"重连中":["running","blue"],
+    "本轮结束":["done","green"],
     "失败":["stop","red"],"已中断":["stop","gray"]
   })[r.status] || ["wave","gray"];
   const row = el("div","row");

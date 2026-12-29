@@ -1,5 +1,7 @@
 # Pulse 审批与补充信息实测
 
+当前复测使用项目内的 Python 3.12，环境准备见[源码版说明](README.md#源码版)。下文的历史记录保留当时的版本。
+
 ## 2026-12-28　官方桌面原生人工审批复测入口
 
 **本次未通过完整验证。** 02:36:57 已定位并打开官方桌面的「Pulse 人工审批实测」。监听 256 秒后仍未发现新轮次。官方会话接口与本机轮次索引最后一轮均停在 02:28:42，审批人为自动审查。通过连接工具补发时，工具返回调用需要审批而当前工具策略为 `never`。这与上一次桌面轮次的审批人是两项独立信息。未改动全局审批策略、配置或 Hook。
@@ -62,7 +64,7 @@ Windows 11，2026-12-27。桌面软件包 26.1218.6710.0，自带 Codex 0.180.0-
 
 核验期间发现，新会话的初始化记录可能超过原先的 96 KiB 读取范围，导致首轮审批人无法识别。已改为逐行读取，最多查看 48 行、1 MiB，仍要求准确匹配轮次 ID。回读实测会话首轮和测试轮均得到 `auto_review`。
 
-官方[会话权限说明](https://learn.chatgpt.com/docs/permission-modes)提供输入框下方的「请求批准」选项。当前桌面连接工具没有为指定会话设置审批人的参数。核验时以目标轮次的实际记录为准。测试窗口可从另一个本机 Codex 会话运行 `python -B -X utf8 verify_live_alert.py --approval --thread <测试会话ID> --timeout 230`，它不会主动发送命令。指定线程需在当前监控范围内。脚本等待新轮次，并对照 Hook、桌面路由和命令拒绝记录。
+官方[会话权限说明](https://learn.chatgpt.com/docs/permission-modes)提供输入框下方的「请求批准」选项。当前桌面连接工具没有为指定会话设置审批人的参数。核验时以目标轮次的实际记录为准。测试窗口可从另一个本机 Codex 会话运行 `.\Pulse-Python.cmd -B -X utf8 verify_live_alert.py --approval --thread <测试会话ID> --timeout 230`，它不会主动发送命令。指定线程需在当前监控范围内。脚本等待新轮次，并对照 Hook、桌面路由和命令拒绝记录。
 
 ## 2026-12-27 晚间实时核验
 
@@ -81,9 +83,9 @@ Windows 11，2026-12-27。桌面软件包 26.1218.6710.0，自带 Codex 0.180.0-
 复测时 `verify_live_alert.py` 只监听当前 `CODEX_THREAD_ID` 的当前轮次，需在监听期间收到一条真实结构化提问。它会打开一条已读结束会话，再点提醒返回。脚本只输出时刻、脱敏标识和核验结果。另一个脚本 `verify_manual.py` 会消耗真实模型额度，只有手动点「拒绝」才会发送拒绝决定，关闭或超时会取消临时回合。测试窗口没有批准入口。
 
 ```powershell
-python -B -X utf8 verify_live_alert.py --timeout 220
+.\Pulse-Python.cmd -B -X utf8 verify_live_alert.py --timeout 220
 $cli = Join-Path (Get-AppxPackage -Name OpenAI.Codex).InstallLocation 'app\resources\codex.exe'
-python -B -X utf8 verify_manual.py --cli $cli
+.\Pulse-Python.cmd -B -X utf8 verify_manual.py --cli $cli
 ```
 
 ## 如何使用
@@ -117,12 +119,14 @@ python -B -X utf8 verify_manual.py --cli $cli
 
 ## 安装、卸载与复测
 
+安装可选 Hook 时，Python 解释器和监听脚本的绝对路径都不能含空格或 shell 特殊字符。用项目虚拟环境安装时，请同时检查项目路径和 Codex 主目录。浮窗的只读会话监测无需安装 Hook。
+
 已按用户选择安装至当前用户级。双击 [Uninstall-Pulse-Hooks.cmd](Uninstall-Pulse-Hooks.cmd) 或执行下列卸载命令。卸载程序按登记的命令删除 Pulse 的条目、未修改的监听脚本和事件缓存，保留其他 Hook，不修改 Codex 自己保存的信任记录。异步问题的本地只读监听仍可工作。
 
 ```powershell
-python -I -B manage_hooks.py status
-python -I -B manage_hooks.py uninstall
-python -I -B manage_hooks.py install
+.\Pulse-Python.cmd -I -B manage_hooks.py status
+.\Pulse-Python.cmd -I -B manage_hooks.py uninstall
+.\Pulse-Python.cmd -I -B manage_hooks.py install
 ```
 
 三条命令分别用于查询、卸载、重新安装，按需要单独运行。重新安装后按客户端提示审阅。若正在运行的会话没有重载设置，请在下个回合或新会话核对。见 [Codex Hooks](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks) 和 [App Server](https://learn.chatgpt.com/docs/app-server#approvals)。
@@ -130,15 +134,15 @@ python -I -B manage_hooks.py install
 下列命令只做本机测试或观察，不请求真实模型。
 
 ```powershell
-python -B -X utf8 -m unittest discover -v
-python -B pulse.py --watch 60
-python -B -X utf8 check_window.py
+.\Pulse-Python.cmd -B -X utf8 -m unittest discover -v
+.\Pulse-Python.cmd -B pulse.py --watch 60
+.\Pulse-Python.cmd -B -X utf8 check_window.py
 ```
 
 如需重跑真实模型专项实验，以下每条验证命令都会消耗模型额度。它们只处理自己建立的临时线程，审批实验拒绝测试请求，提问实验中断回合。
 
 ```powershell
 $cli = Join-Path (Get-AppxPackage -Name OpenAI.Codex).InstallLocation 'app\resources\codex.exe'
-python -B -X utf8 verify_native.py --cli $cli
-python -B -X utf8 verify_native.py --cli $cli --question
+.\Pulse-Python.cmd -B -X utf8 verify_native.py --cli $cli
+.\Pulse-Python.cmd -B -X utf8 verify_native.py --cli $cli --question
 ```

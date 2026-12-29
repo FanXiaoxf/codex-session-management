@@ -18,7 +18,7 @@ from pulse_sources import (DEFAULT_SOURCES, PROVIDERS, DshIndex, load_sources, r
 from pulse_notices import DesktopNotices
 
 RANK = {s: i for i, s in enumerate(
-    ("待审批", "待回复", "待确认", "核实审批", "失败", "权限检查", "运行中", "待核实", "本轮结束", "已中断", "未知"))}
+    ("待审批", "待回复", "待确认", "核实审批", "失败", "权限检查", "重连中", "运行中", "待核实", "本轮结束", "已中断", "未知"))}
 ALLOWED = {"Codex Desktop", "codex_work_desktop", None, ""}
 END = {"completed": "本轮结束", "interrupted": "已中断", "failed": "失败"}
 
@@ -130,7 +130,7 @@ class Signals:
         if kind == "active":
             return "运行中", "实时状态 active"
         if kind == "systemError":
-            return "待核实", "实时状态 systemError"
+            return "待核实", "Codex 报告系统错误，暂时无法确认本轮状态"
         return None
 
 
@@ -165,20 +165,84 @@ class ReviewCounter:
             return changes
 
 
+def recent_progress(history, windows, now):
+    """Keep current-turn progress for its own 90 seconds, independent of log availability."""
+    result = {}
+    try:
+        fields = {r[1] for r in history.execute("PRAGMA table_info(thread_items)")}
+        # One lookup per indexed (thread, turn). Filter each clock before MAX
+        # so an item recorded after the snapshot cannot hide an earlier item.
+        columns = ", ".join(
+            f"MAX(CASE WHEN {k} BETWEEN :since AND :now THEN {k} END)"
+            for k in ("created_at_ms", "started_at_ms", "completed_at_ms") if k in fields)
+        if not columns:
+            return result
+        query = f"""SELECT {columns} FROM thread_items
+                    WHERE thread_id=:tid AND turn_id=:turn"""
+        for tid, (turn_id, since) in windows.items():
+            latest = history.execute(query, {"tid": tid, "turn": turn_id,
+                "since": since * 1000, "now": now * 1000}).fetchone()
+            progress = max((t for t in latest if isinstance(t, (int, float))), default=0)
+            if progress:
+                result[tid] = progress / 1000
+    except sqlite3.Error:
+        pass
+    return result
+
+
+def retry_activity(home, history, turns, now):
+    """Return (last activity, still retrying) for selected desktop turns only."""
+    windows = {}
+    for tid, turn in turns.items():
+        start = updated_seconds(turn["started_at"])
+        if 0 < start <= now and turn["turn_id"]:
+            windows[tid] = (turn["turn_id"], max(start, now - 90))
+    if not windows:
+        return {}
+    progress = recent_progress(history, windows, now)
+    result = {tid: (stamp, False) for tid, stamp in progress.items()}
+    try:
+        with closing(readonly(home / "logs_2.sqlite")) as logs:
+            logs.execute("PRAGMA busy_timeout=30")
+            # The current schema has a (thread_id, ts, ts_nanos, id) index.
+            # Bound the lookup on older databases without that index.
+            indexed = any(r[1] == "idx_logs_thread_id_ts" for r in logs.execute("PRAGMA index_list(logs)"))
+            tail = "" if indexed else "AND rowid > (SELECT MAX(rowid) - 2048 FROM logs)"
+            nanos = any(r[1] == "ts_nanos" for r in logs.execute("PRAGMA table_info(logs)"))
+            fraction = "COALESCE(ts_nanos,0)/1e9" if nanos else "0"
+            order = "ts_nanos DESC," if nanos else ""
+            # Test the latest event, including failures. No log text leaves SQLite.
+            query = f"""SELECT ts + {fraction}, instr(feedback_log_body,'retrying response stream') > 0
+                FROM logs WHERE thread_id=? AND ts BETWEEN ? AND ?
+                AND ts + {fraction} BETWEEN ? AND ?
+                AND target='codex_core::responses_retry' {tail}
+                ORDER BY ts DESC,{order}id DESC LIMIT 1"""
+            for tid, (_, since) in windows.items():
+                event = logs.execute(query, (tid, int(since), int(now), since, now)).fetchone()
+                # A retry can itself touch the rollout file. Only newer items
+                # of this exact turn are evidence that the stream resumed.
+                if event and event[1] and event[0] >= progress.get(tid, 0):
+                    result[tid] = (event[0], True)
+    except (OSError, sqlite3.Error):
+        # This optional database may be locked, missing, or use an older schema.
+        pass
+    return result
+
+
 def classify(live, turn, stamp, now):
     if not turn:
-        return ("待核实", "桌面活动记录，缺本轮索引") if live else ("未知", "没有本轮索引")
+        return ("待核实", "桌面有活动，但还没读到本轮记录") if live else ("未知", "没有本轮索引")
     status = turn["status"]
     if status in END:
         if live and live > (turn["completed_at"] or 0) + 1:
-            return "待核实", "新活动等待入库"
+            return "待核实", "上轮已结束，正在等待新一轮记录"
         return END[status], "本轮 " + status
     if status == "inProgress":
         if live and now - max(stamp, live) < 1800:
             return "运行中", "桌面活动与本轮一致"
         if now-stamp < 90:
             return "运行中", "最近活动推断"
-        return "待核实", "未见结束，缺少近期活动"
+        return "待核实", "本轮没有结束记录，最近 90 秒也没有检测到进展"
     return "未知", "不认识的本轮状态"
 
 
@@ -245,6 +309,10 @@ class Monitor:
                          (s["id"],)).fetchone() for s in sessions}
                 questions = {tid:read_questions(c, tid, turn, with_keys=True) for tid,turn in turns.items()
                              if turn and turn["status"] == "inProgress"}
+                retries = retry_activity(self.home, c, {
+                    tid: turn for tid, turn in turns.items() if tid in catalog and turn
+                    and turn["status"] == "inProgress" and turn["completed_at"] is None
+                }, now)
                 for s in sessions:
                     turn = turns.get(s["id"])
                     if not turn:
@@ -254,6 +322,7 @@ class Monitor:
                         hook_states[s["id"]] = hook_attention(c,self.home,s,turn,values,now,self.notices)
         except sqlite3.OperationalError:
             turns = {}
+            retries = {}
         if self.rpc:
             self.rpc.update_targets([s["id"] for s in sessions if s["id"] in catalog and
                 (s["id"] in live or (turns.get(s["id"]) and turns[s["id"]]["status"] == "inProgress"))])
@@ -276,9 +345,13 @@ class Monitor:
                     pass
             if turn:
                 self.signals.sync_turn(tid, turn["turn_id"], turn["status"] in END)
+            activity, retrying = retries.get(tid, (0, False))
+            stamp = max(stamp, activity)
             state = self.signals.current(tid) if (not turn or turn["status"] not in END) else None
             status, evidence = state or classify(live.get(tid), turn, stamp, now)
             source = "实时" if state else ("子任务" if worker else "本机")
+            if retrying and status in {"运行中", "待核实"}:
+                status, evidence, source = "重连中", "本轮响应中断，Codex 正在自动重试", "本机"
             pending = status in {"待审批","待回复"}
             hook = hook_states.get(tid)
             if hook and not pending and not (state and hook[0] in ("核实审批","权限检查")):
@@ -408,7 +481,7 @@ def watch(monitor, seconds, interval=.75, selected=None, max_days=0, keep_active
             log("初始", brief(rows), monitor.notice)
         for row in rows:
             tid = row["id"]
-            if (not first or row["status"]=="运行中" or row["pending"]) and old.get(tid)!=new[tid]:
+            if (not first or row["status"] in {"运行中", "重连中"} or row["pending"]) and old.get(tid)!=new[tid]:
                 log(tid[-6:], row["source"], old.get(tid, ("新发现",))[0], "→",
                     row["status"], row["evidence"])
         for tid in old.keys()-new.keys():
@@ -512,6 +585,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.version_info[:2] != (3, 12):
+        raise SystemExit("Pulse 源码版需要 Python 3.12。请使用 Pulse.cmd 或 Pulse-Mac.command 启动。")
     try:
         main()
     except KeyboardInterrupt:

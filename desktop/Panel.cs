@@ -50,7 +50,7 @@ partial class PulseWindow {
         switch(state){
             case "待审批": case "核实审批":return "shield";
             case "待回复":case "待确认":return "question";
-            case "运行中": case "权限检查":return "running";
+            case "运行中": case "重连中": case "权限检查":return "running";
             case "本轮结束":return "done";
             case "已中断":return "stop";
             case "失败":return "error";

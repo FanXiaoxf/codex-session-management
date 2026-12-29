@@ -219,6 +219,26 @@ class BridgeTests(unittest.TestCase):
             self.assertFalse(self.bridge.snapshot()["rows"])
             self.assertFalse(self.bridge.snapshot()["alerts"])
 
+    def test_reconnecting_counts_as_running_without_alerting(self):
+        for status, group in (("运行中", 2), ("重连中", 2), ("运行中", 2), ("待核实", 0)):
+            self.monitor.rows = [row(status)]
+            snapshot = self.scan()
+            record, = snapshot["rows"]
+            self.assertEqual((record["status"], record["group"]), (status, group))
+            self.assertFalse(snapshot["alerts"])
+
+    def test_age_protection_keeps_reconnecting_but_not_unverified(self):
+        now = 1710000000
+        self.monitor.projects[A] = Project("甲", 2)
+        self.monitor.rows = [row("重连中", updated=now-3*86400),
+                             row("待核实", id=OTHER, updated=now-3*86400)]
+        with patch("pulse_bridge.time.time", return_value=now):
+            self.assertIsNone(self.bridge.command(dict(op="select", keys=[A], max_days=1, keep_active=True)))
+            result = self.scan()
+            self.assertEqual([r["id"] for r in result["rows"]], [TID])
+            self.assertEqual(result["projects"][0]["ages"], [{"days": 3, "total": 2, "active": 1}])
+            self.assertFalse(result["alerts"])
+
     def test_bad_active_filter_cannot_replace_previous_scope(self):
         self.bridge.command(dict(op="select", keys=[A], max_days=5, keep_active=True))
         self.bridge.command(dict(op="select", keys=[B], max_days=7))

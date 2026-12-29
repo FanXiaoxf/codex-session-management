@@ -159,25 +159,27 @@ partial class PulseWindow : Window
     }
     void Drag(FrameworkElement area,bool childButtons) {
         Point? start=null;
+        Point grab=new Point();
         MouseButtonEventHandler begin=(s,e)=>{
             if(e.Handled || e.ButtonState!=MouseButtonState.Pressed)return;
-            // Measure movement in the stationary window even if the shell is
-            // finishing an animation. Keep the grab point local to the shell.
-            start=e.GetPosition(this);
-            dragGrab=e.GetPosition(shell);
+            start=PointerPixels();
+            grab=e.GetPosition(shell);
             if(!childButtons){area.CaptureMouse();e.Handled=true;}
         };
         // The capsule buttons own a normal click. Cancel their capture only on drag.
         if(childButtons)area.PreviewMouseLeftButtonDown+=begin;
         else area.MouseLeftButtonDown+=begin;
         area.PreviewMouseMove+=(s,e)=>{
-            if(!start.HasValue || e.LeftButton!=MouseButtonState.Pressed ||
-               (e.GetPosition(this)-start.Value).Length<4)return;
+            if(!start.HasValue || e.LeftButton!=MouseButtonState.Pressed)return;
+            // A moving capsule under a stationary pointer is still a click.
+            var pointer=PointerPixels();
+            var matrix=PresentationSource.FromVisual(this).CompositionTarget.TransformFromDevice;
+            if(matrix.Transform(pointer-start.Value).Length<4)return;
             start=null;
             if(!CaptureMouse())return;
-            dragging=true;
             e.Handled=true;
-            MoveDrag(PointerPixels());
+            BeginDrag(grab);
+            MoveDrag(pointer);
         };
         area.PreviewMouseLeftButtonUp+=(s,e)=>{
             start=null;
@@ -320,7 +322,16 @@ partial class PulseWindow : Window
                 return 1;
             }
         }
-        string python=args.Length>0?args[0]:"python.exe";
+        // A development build opened directly must not pick an unrelated Python from PATH.
+        string python=args.Length>0?args[0]:Path.GetFullPath(Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory,@"..\.venv\Scripts\python.exe"));
+        if(args.Length==0){
+            var version=File.Exists(python)?System.Diagnostics.FileVersionInfo.GetVersionInfo(python):null;
+            if(version==null || version.FileMajorPart!=3 || version.FileMinorPart!=12){
+                MessageBox.Show("请在项目中配置 Python 3.12 并通过 Pulse.cmd 启动。","Pulse");
+                return 1;
+            }
+        }
         if(args.Length<2)return RunDesktop(app,python);
         if(args[1].StartsWith("--login=")){
             string login=args[1].Substring(8);
