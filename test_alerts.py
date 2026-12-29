@@ -166,6 +166,22 @@ class AlertTests(unittest.TestCase):
         self.queue.update([a], selected=frozenset({BETA}))
         self.assertEqual(self.queue.items, [])
 
+    def test_same_visible_event_keeps_read_state_when_project_path_resolves(self):
+        self.queue.update([row()])
+        done = row("本轮结束", parent_id="root")
+        self.queue.update([done])
+        resolved = dict(done, project_key=BETA)
+        self.queue.update([resolved])
+        self.assertEqual(self.queue.items, [resolved])
+        self.assertFalse(self.queue.launched("a"))
+        self.assertEqual(self.queue.items, [resolved])
+        self.queue.dismiss("a")
+        self.queue.update([done])
+        self.assertFalse(self.queue.items)
+        self.queue.update([row("待回复")])
+        self.queue.update([row("待回复", project_key=BETA)], selected=frozenset({ALPHA}))
+        self.assertFalse(self.queue.items)
+
     def test_non_openable_tasks_never_become_jump_targets(self):
         child = row("运行中", "child", openable=False)
         self.queue.update([child])

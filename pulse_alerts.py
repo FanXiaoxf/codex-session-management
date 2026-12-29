@@ -28,6 +28,13 @@ class AlertQueue:
     def dismiss(self, tid):
         self._pending.pop(tid, None)
 
+    def launched(self, tid):
+        """A successful parent launch alone does not confirm a side-chat selection."""
+        if self._pending.get(tid, {}).get("parent_id"):
+            return False
+        self.opened(tid)
+        return True
+
     def opened(self, tid):
         """Opening an unresolved request is never an answer or an approval."""
         alert = self._pending.get(tid)
@@ -75,7 +82,10 @@ class AlertQueue:
                 continue
             tid = row["id"]
             last = self._previous.get(tid)
-            if last and row["project_key"] != last["project_key"]:
+            # Resolving a previously missing or inherited project path can
+            # change the key of a still-visible event. Keep its read state.
+            if (last and row["project_key"] != last["project_key"]
+                    and (event_key(row) != event_key(last) or row.get("parent_id") != last.get("parent_id"))):
                 self.dismiss(tid)
                 last = None
             if last and not row.get("turn") and row["status"] in {"未知", "待核实"}:

@@ -204,9 +204,16 @@ partial class PuppyWindow {
     void Activate(Row r,string op="open"){
         if(!pendingOpen.Add(r.token))return;
         Later(420,()=>pendingOpen.Remove(r.token));
-        Send(new {op=op,id=r.id,token=r.token});
+        CancelSideChat();
+        if(op=="open" && mode=="" && r.provider=="Codex")BeginSideChat(r);
+        Send(new {op=op,id=r.id,token=r.token,split=sideRequest!=null,jump_id=sideJumpId});
     }
     void Receive(Packet state){
+        if(state.type=="side_chat"){
+            if(mode=="" && CurrentSideChat(state) &&
+               packet.rows.Any(r=>r.provider=="Codex" && r.id==state.id && r.token==state.token))OpenSideChat(state);
+            return;
+        }
         if(state.type=="message"){
             if(background){
                 deferredMessage=state;
@@ -221,6 +228,7 @@ partial class PuppyWindow {
         bool newAlert=state.alerts.Any(a=>!packet.alerts.Any(x=>x.token==a.token));
         if(newAlert)pickedToken=null;
         packet=state;
+        if(sideRequest!=null && !state.rows.Any(r=>r.token==sideRequest))CancelSideChat();
         if(sheet!=null && sheet==preparedPicker)updateEstimate();
         if(background){
             BackgroundUpdate(first);

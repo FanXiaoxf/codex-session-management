@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 
-from pulse import Monitor
+from pulse import Monitor, ParentOutOfScope
 from pulse_alerts import AlertQueue, event_key
 from pulse_display import group as _group, run_lab as _run_lab
 from pulse_projects import days_needed, load_scope, matches_time, save_selection, selection_path, updated_seconds
@@ -23,7 +23,10 @@ ROW_FIELDS = ("id", "project_key", "project", "title", "status", "evidence", "so
 
 
 def _token(row):
-    identity = json.dumps(event_key(row), separators=(",", ":"), allow_nan=False)
+    key = event_key(row)
+    if row.get("parent_id"):
+        key += (row["parent_id"], row.get("parent_path"))  # Invalidate stale nested routes too.
+    identity = json.dumps(key, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
@@ -66,6 +69,7 @@ class Bridge:
         self.monitor = monitor
         self.preferences = preferences
         self.alerts = AlertQueue()
+        self.pending_side = None
         self.rows = {}
         self.projects = []
         self.notice = ""
@@ -118,6 +122,10 @@ class Bridge:
                 self.error = "无法打开本机会话库"
             else:
                 self.error = f"同步失败 · {type(exc).__name__}，保留上次结果"
+        if self.pending_side:
+            tid, token, deadline, _ = self.pending_side
+            if self.error or time.monotonic() >= deadline or not self._matches("open", tid, token):
+                self.pending_side = None
 
     def snapshot(self):
         # Cached results can age out even when a scan fails. Keep subsecond
@@ -144,6 +152,7 @@ class Bridge:
         selected = None if keys is None else frozenset(keys)
         save_selection(self.preferences, selected, max_days, keep_active)
         self.selected, self.max_days, self.keep_active = selected, max_days, keep_active
+        self.pending_side = None
         self.alerts.restrict(selected)
         # If the next scan fails, neither the cached rows nor the observer may
         # continue exposing a project which the user just switched off.
@@ -163,6 +172,8 @@ class Bridge:
         if sources == self.monitor.sources:
             return
         self.monitor.sources = sources
+        if "Codex" not in sources:
+            self.pending_side = None
         self.alerts.restrict_sources(sources)
         self._restrict_cached_rows()
         self.projects = []
@@ -170,7 +181,7 @@ class Bridge:
         if self.manage_observer:
             sync_observer(self.monitor)
 
-    def _activate(self, op, tid, token):
+    def _activate(self, op, tid, token, split=False, jump_id=None):
         # Compare both the displayed snapshot and a fresh sample. A mouse click
         # must never consume a replacement request from the same conversation.
         shown = self._matches(op, tid, token)
@@ -180,20 +191,43 @@ class Bridge:
         if op == "dismiss":
             self.alerts.dismiss(tid)
         else:
+            self.pending_side = None
             name = self.rows[tid]["provider"]
             try:
-                self.monitor.open(tid)
+                result = self.monitor.open(tid, split=True) if split else self.monitor.open(tid)
+            except ParentOutOfScope as exc:
+                return _message(str(exc))
             except Exception:
                 return _message(f"打开失败，请检查 {name} 客户端后重试")
             if name == "DSH":
                 return _message("已请求打开 DSH，请在主窗口选择会话", False)
-            self.alerts.opened(tid)
+            if split and isinstance(result, dict) and result.get("type") == "side_chat":
+                # Launching the parent alone does not confirm that the side tab opened.
+                # Event tokens survive a second click. Correlate each Windows
+                # selection separately, including when the first reply is late.
+                if isinstance(jump_id, str) and 0 < len(jump_id) <= 64:
+                    result = dict(result, jump_id=jump_id)
+                self.pending_side = tid, token, time.monotonic() + 30, result
+                return dict(result, token=token)
+            if not self.alerts.launched(tid):
+                return _message("已请求打开主会话，请在摘要中选择对应的侧边聊天", False)
 
     def command(self, cmd):
         """Process a single input. Return an optional message before the next snapshot."""
         op = cmd.get("op")
         if op in ("open", "dismiss"):
-            return self._activate(op, cmd.get("id"), cmd.get("token"))
+            return self._activate(op, cmd.get("id"), cmd.get("token"), cmd.get("split") is True,
+                                  cmd.get("jump_id"))
+        if op == "side_opened":
+            self.refresh()
+            if self.pending_side and self.pending_side[:2] == (cmd.get("id"), cmd.get("token")):
+                target = self.pending_side[3]
+                if target.get("jump_id") != cmd.get("jump_id"):
+                    return None
+                self.pending_side = None
+                if self.monitor.side_matches(target):
+                    self.alerts.opened(cmd["id"])
+            return None
         message = None
         if op == "sources":
             try:

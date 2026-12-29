@@ -80,8 +80,15 @@ partial class PuppyWindow {
         Expect(NewNotification(sample,false)=="1 条待回复","focus, no names");
         Expect(NewNotification(sample,false)==null,"no duplicate");
         knownAlerts.Clear();
+        sample.rows[2].status="待确认";
+        sample.alerts=new[]{sample.alerts[2]};
+        Expect(NewNotification(sample,false)=="1 条待确认","WorkBuddy pending notification");
+        knownAlerts.Clear();
         notices=NoticeMode.Standard;
-        sample.alerts=sample.alerts.Skip(4).ToArray();
+        sample.alerts=sample.rows.Skip(4).Select(r=>new Alert{id=r.id,token=r.token}).ToArray();
+        Expect(NewNotification(sample,false)=="1 条本轮结束 · 1 条已中断","DSH outcome unknown");
+        knownAlerts.Clear();
+        sample.rows[4].provider="Codex";
         Expect(NewNotification(sample,false)=="1 条已完成 · 1 条已中断","standard grouping");
         knownAlerts.Clear();
         notices=NoticeMode.Silent;
@@ -250,6 +257,8 @@ partial class PuppyWindow {
             await Task.Delay(210);
             ClickControl("更多选项");await Task.Delay(270);
             Save("settings");
+            Expect(Walk<Button>(sheet).Any(b=>AutomationProperties.GetName(b)=="退出 Puppy") &&
+                   Walk<Button>(sheet).Any(b=>AutomationProperties.GetName(b)=="验证审批"),"Puppy and Codex options");
             ClickControl("会话来源");await Task.Delay(270);
             Save("sources");
             ClickControl("Codex");ClickControl("WorkBuddy");ClickControl("DSH");
@@ -258,7 +267,12 @@ partial class PuppyWindow {
             ClickControl("DSH");ClickControl("WorkBuddy");ClickControl("应用会话来源");
             Expect(operations.Last().Contains("\"sources\":[\"DSH\",\"WorkBuddy\"]"),"source selection");
             await Task.Delay(210);
+            demo.sources=new[]{"DSH","WorkBuddy"};
+            Receive(demo);
             ClickControl("更多选项");await Task.Delay(270);
+            Expect(!Walk<Button>(sheet).Any(b=>AutomationProperties.GetName(b)=="验证审批"),"Codex disabled");
+            demo.sources=new[]{"Codex","DSH","WorkBuddy"};
+            Receive(demo);
             ClickControl("后台通知");await Task.Delay(270);
             Save("notifications");
             ClickControl("标准 ·");
@@ -314,17 +328,91 @@ partial class PuppyWindow {
                 Expect(!compact && selectedTab==tab,"capsule status filter");
                 Toggle(true);
             }
-            reduced=false;
             Toggle(false);
+            await CheckSideChatFold();
+            reduced=false;
             await RecordMotion();
-            File.WriteAllText(Report,"PASS preview, header mail motion, puppy scenes, search, pins, capsule controls, project and day filters, notifications, quiet timer, shortcut settings, scaling, theme, privacy, alert, reduce motion. Mid width="+partial);
+            File.WriteAllText(Report,"PASS preview, header mail motion, puppy scenes, search, pins, capsule controls, project and day filters, notifications, quiet timer, shortcut settings, scaling, theme, privacy, alert, completed side chat auto-fold, reduce motion. Mid width="+partial);
             Application.Current.Shutdown(0);
         } catch(Exception e){File.WriteAllText(Report,e.ToString());Application.Current.Shutdown(1);}
+    }
+    // Simulate the selection result without invoking Codex or its accessibility tree.
+    async Task CheckSideChatFold(){
+        var sample=Examples();
+        var done=sample.rows[4];
+        done.provider="Codex";
+        done.title="侧边聊天 · 预览";
+        sample.alerts=new[]{new Alert{id=done.id,token=done.token}};
+        Receive(sample);
+        var request=new Packet{id=done.id,token=done.token};
+        int sent=operations.Count;
+        Toggle(true);
+        BeginSideChat(done);
+        var stale=new Packet{id=done.id,token=done.token,jump_id=sideJumpId};
+        CancelSideChat();
+        BeginSideChat(done);request.jump_id=sideJumpId;
+        FinishSideChat(stale,true);
+        Expect(!CurrentSideChat(stale) && CurrentSideChat(request) && operations.Count==sent,
+            "older click cannot complete a repeated jump");
+        SideChatLaunched(request);
+        UpdateLayout();
+        Expect(compact && active==null && !alertSlot.IsHitTestVisible &&
+            Math.Abs(shell.ActualHeight-HomeHeight)<1,"card folds before selection confirmation");
+        FinishSideChat(request,false);
+        Receive(sample);
+        Expect(compact && active==null && toast==null && operations.Count==sent,"timeout never reopens card");
+        Toggle(false);
+        Expect(active==done && noticeButton.IsVisible,"unconfirmed reminder restored on expand");
+        BeginSideChat(done);request.jump_id=sideJumpId;
+        CancelSideChat();
+        SideChatLaunched(request);
+        FinishSideChat(request,true);
+        Expect(!compact && operations.Count==sent,"cancelled side jump");
+        BeginSideChat(sample.rows[0]);
+        var pending=new Packet{id=sample.rows[0].id,token=sample.rows[0].token,jump_id=sideJumpId};
+        SideChatLaunched(pending);
+        FinishSideChat(pending,true);
+        Expect(!compact,"pending side chat stays open");
+        BeginSideChat(done);request.jump_id=sideJumpId;
+        Toggle(true);Toggle(false);
+        SideChatLaunched(request);
+        FinishSideChat(request,true);
+        Expect(!compact,"keep manually reopened panel");
+        reduced=false;
+        BeginSideChat(done);request.jump_id=sideJumpId;
+        SideChatLaunched(request);
+        FinishSideChat(request,true);
+        Expect(operations.Last().Contains("\"side_opened\"") && operations.Last().Contains(done.token),"side acknowledgement");
+        sample.alerts=new Alert[0];
+        Receive(sample);
+        await Task.Delay(480);
+        UpdateLayout();
+        Expect(compact && island.IsVisible && !panel.IsVisible && Math.Abs(shell.ActualWidth-HomeWidth)<1 &&
+            Math.Abs(shell.ActualHeight-HomeHeight)<1,
+            "completed side chat folds to capsule");
+        reduced=true;
+        var next=sample.rows[0];
+        var queued=new Alert{id=next.id,token=next.token};
+        sample.alerts=new[]{new Alert{id=done.id,token=done.token},queued};
+        Receive(sample);
+        BeginSideChat(done);request.jump_id=sideJumpId;
+        SideChatLaunched(request);
+        FinishSideChat(request,true);
+        sample.alerts=new[]{queued};
+        Receive(sample);
+        Expect(compact && active==null && packet.alerts.Length==1,"backlog stays queued off the capsule");
+        var fresh=sample.rows[1];
+        sample.alerts=new[]{queued,new Alert{id=fresh.id,token=fresh.token}};
+        Receive(sample);
+        Expect(active==fresh && advanceButton.Visibility!=Visibility.Visible,"fresh alerts bypass folded backlog");
+        Toggle(false);
+        Expect(active==next && advanceButton.Visibility==Visibility.Visible,"expanded panel restores backlog");
     }
     async void CheckLive(){
         try {
             for(int i=0;i<60&&!loaded;i++)await Task.Delay(150);
             Expect(loaded && String.IsNullOrEmpty(packet.error as string),"snapshot unavailable");
+            await CheckSideChats();
             int count=packet.rows.Length;
             Refresh();
             await Task.Delay(440);
@@ -345,10 +433,92 @@ partial class PuppyWindow {
             Toggle(false);await Task.Delay(470);
             Expect(panel.IsVisible && !island.IsVisible,"panel");
             await CheckTray();
-            File.WriteAllText(Report,"PASS live, privacy, refresh, picker, collapse, expand, tray and restore. Sessions="+count+
+            File.WriteAllText(Report,"PASS live, privacy, side chat selection, refresh, picker, collapse, expand, tray and restore. Sessions="+count+
                 " projects="+packet.projects.Length+" animations="+(!reduced));
             Application.Current.Shutdown(0);
         } catch(Exception e){File.WriteAllText(Report,e.GetType().Name+" check failed");Application.Current.Shutdown(1);}
+    }
+    // Exercise the accessibility adapter only on synthetic controls in this
+    // check window. No protocol launch or access to another window.
+    async Task CheckSideChats(){
+        var request=new Packet{parent_title="Fixture main",side_title="Fixture side"};
+        var plan=new SideChatPanel.Plan(request);
+        var box=new StackPanel{Width=340,Background=Brushes.White};
+        var header=Across();
+        var title=new TextBlock{Text=request.parent_title,Width=196};
+        var summary=new System.Windows.Controls.Primitives.ToggleButton{Content="摘要",Width=80};
+        header.Children.Add(title);header.Children.Add(summary);box.Children.Add(header);
+        var decoy=new Button{Content="Side chats 8"};
+        box.Children.Add(decoy);
+        var heading=new Button{Content="侧边聊天 7"};
+        var more=new Button{Content="再显示 1 个"};
+        var child=new Button{Content=request.side_title};
+        var group=new StackPanel();
+        group.Children.Add(heading);
+        var section=new GroupBox{Content=group,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        var outside=new Button{Content=request.side_title};
+        bool clickedOutside=false;
+        decoy.Click+=(s,e)=>clickedOutside=true;
+        outside.Click+=(s,e)=>clickedOutside=true;
+        var tabs=new TabControl{Height=52};
+        AutomationProperties.SetName(tabs,"聊天选项卡");
+        tabs.Items.Add(new TabItem{Header="Other"});
+        tabs.Items.Add(new TabItem{Header=request.side_title});
+        summary.Checked+=(s,e)=>{box.Children.Remove(decoy);box.Children.Add(section);box.Children.Add(outside);};
+        heading.Click+=(s,e)=>{heading.Content="侧边聊天";group.Children.Add(more);};
+        more.Click+=(s,e)=>{group.Children.Remove(more);group.Children.Add(child);};
+        child.Click+=(s,e)=>box.Children.Add(tabs);
+        stage.Children.Add(box);
+        var own=new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        try {
+            for(int pass=0;pass<14 && !plan.Done;pass++){
+                UpdateLayout();
+                await Task.Run(()=>{
+                    var view=SideChatPanel.Read(own,request);
+                    if(view.Any(x=>x.Name=="Side chats 8")){
+                        var toggle=view.Single(x=>x.Name=="摘要" && x.Type==ControlType.Button);
+                        var probe=new SideChatPanel.Plan(request);
+                        Expect(toggle.Active==false && probe.Next(view)==toggle && probe.Next(view)==null,
+                            "open summary first, wait for a new view");
+                        toggle.Active=true;
+                        Expect(probe.Next(view)==null && new SideChatPanel.Plan(request).Next(view)==null,
+                            "ordinary numbered button is not a section");
+                        toggle.Active=false;
+                    }
+                    var choices=view.Where(x=>x.Name==request.side_title && x.Type==ControlType.Button).ToList();
+                    if(view.Any(x=>x.Name=="再显示 1 个")){
+                        Expect(choices.Count==1 && choices[0].Section==null,"unrelated button after side list");
+                        var probe=new SideChatPanel.Plan(request);
+                        var action=probe.Next(view);
+                        Expect(action!=null && action.Name=="再显示 1 个","only use list controls");
+                    }
+                    if(choices.Any(x=>x.Section!=null) &&
+                       !view.Any(x=>x.Name==request.side_title && x.Type==ControlType.TabItem)){
+                        var row=choices.Single(x=>x.Section!=null);
+                        var duplicate=new SideChatPanel.Plan(request);
+                        var doubled=view.Concat(new[]{row}).ToList();
+                        Expect(duplicate.Next(doubled)==null && duplicate.Failed,"ambiguous chat");
+                        var stale=new SideChatPanel.Plan(new Packet{parent_title="Other main",side_title=request.side_title});
+                        Expect(stale.Next(view)==null,"wrong parent");
+                    }
+                    var next=plan.Next(view);
+                    if(next!=null)Expect(SideChatPanel.Invoke(next),"side chat action");
+                });
+                await Task.Delay(75);
+            }
+            Expect(plan.Done && tabs.SelectedIndex==1 && !clickedOutside,"side chat selection");
+            await Task.Run(()=>{
+                var view=SideChatPanel.Read(own,request);
+                var stale=new SideChatPanel.Plan(request);
+                Expect(stale.Next(view)==null && !stale.Done,"same titles alone do not confirm selection");
+                var restored=new SideChatPanel.Plan(new Packet{parent_title=request.parent_title,
+                    side_title=request.side_title,side_visible=true});
+                Expect(restored.Next(view)==null && !restored.Done,"wait for stable restored tab");
+                var next=SideChatPanel.Read(own,request);
+                Expect(stale.Next(next)==null && !stale.Done,"unverified selected tab remains pending");
+                Expect(restored.Next(next)==null && restored.Done,"confirmed already selected tab");
+            });
+        } finally {stage.Children.Remove(box);}
     }
     async Task CheckTray(){
         ClickControl("更多选项");

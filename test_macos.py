@@ -16,6 +16,7 @@ from pulse_attention import read_questions, session_file
 from pulse_notices import DesktopNotices, log_files
 from pulse_projects import inventory, load_selection, project_key, save_selection, selection_path
 from pulse_rpc import Observer
+from pulse_sources import load_sources, save_sources
 
 
 THREAD = "11111111-2222-3333-4444-555555555555"
@@ -49,10 +50,14 @@ class DarwinTests(unittest.TestCase):
         current = selection_path()
         legacy = current.parent.with_name("Pulse") / current.name
         save_selection(legacy, {project_key(PROJECT)})
+        save_sources(legacy, ["Codex", "WorkBuddy"])
         self.assertEqual(selection_path(), legacy)
+        self.assertEqual(load_selection(selection_path()), {project_key(PROJECT)})
+        self.assertEqual(load_sources(selection_path()), ("Codex", "WorkBuddy"))
         self.assertFalse(current.parent.exists())
         current.parent.mkdir()
         self.assertEqual(selection_path(), current)
+        self.assertEqual(load_sources(selection_path()), ("Codex",))
 
     def test_case_sensitive_projects_and_duplicate_names(self):
         self.assertEqual(project_key(PROJECT), project_key(PROJECT + "/src/.././"))

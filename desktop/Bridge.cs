@@ -35,6 +35,8 @@ public class Alert
 public class Packet
 {
     public string type, text, notice;
+    public string id, token, jump_id, parent_id, parent_title, side_title;
+    public bool side_visible;
     public object error;
     public Row[] rows;
     public Project[] projects;
@@ -165,7 +167,7 @@ public sealed class Bridge : IDisposable
             while (!disposed && !failed && (line = output.ReadLine()) != null)
             {
                 Packet packet = serializer.Deserialize<Packet>(line);
-                if (packet == null || (packet.type != "snapshot" && packet.type != "message")
+                if (packet == null || (packet.type != "snapshot" && packet.type != "message" && packet.type != "side_chat")
                     || (packet.type == "snapshot" && packet.error != null && !(packet.error is string))
                     || (packet.type == "message" && packet.error != null && !(packet.error is bool)))
                     throw new InvalidDataException();

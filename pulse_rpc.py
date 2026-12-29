@@ -11,13 +11,16 @@ import time
 
 def sample(call, targets, signals):
     """Read only threads already loaded by the server. A shared folder is insufficient."""
+    targets = frozenset(targets)
+    if not targets:
+        return set()
     seen = set()
     cursor = None
     for _ in range(10):
         page = call("thread/loaded/list", {"cursor": cursor, "limit": 100})
         seen.update(page["data"])
         cursor = page.get("nextCursor")
-        if not cursor:
+        if not cursor or targets <= seen:
             break
     matched = set()
     for tid in sorted(seen.intersection(targets)):

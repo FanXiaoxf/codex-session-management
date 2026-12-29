@@ -509,7 +509,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
             else:
                 failed_alert = None
                 if row.get("provider") != "DSH":
-                    alerts.opened(row["id"])
+                    alerts.launched(row["id"])
         show_alert()
 
     banner = AlertCard(body, px, small, title_face, handle_alert)
@@ -714,7 +714,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
             try:
                 feedback.configure(text=opener(pressed), fg=MUTED)
                 if not pressed.startswith("dsh:"):
-                    alerts.opened(pressed)
+                    alerts.launched(pressed)
             except Exception as exc:
                 feedback.configure(text="跳转失败" if privacy.get() else f"跳转失败 · {str(exc)[:72]}",
                                    fg="#b32030")

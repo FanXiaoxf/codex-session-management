@@ -67,6 +67,39 @@ class Cases(unittest.TestCase):
             with self.assertRaises(ValueError):
                 require_known(bad,rows)
 
+    def test_observer_skips_empty_targets(self):
+        def call(method, params):
+            self.fail(f"Unexpected RPC with no targets: {method}")
+
+        self.assertEqual(sample(call, [], Signals()), set())
+
+    def test_observer_stops_when_all_targets_are_loaded(self):
+        methods = []
+        def call(method, params):
+            methods.append(method)
+            if method == "thread/loaded/list":
+                self.assertIsNone(params["cursor"])
+                return {"data": [OTHER, TID], "nextCursor": "unneeded"}
+            self.assertEqual(method, "thread/read")
+            self.assertEqual(params, {"threadId": TID, "includeTurns": False})
+            return {"thread": {"id": TID, "status": {"type": "active"}}}
+
+        self.assertEqual(sample(call, [TID], Signals()), {TID})
+        self.assertEqual(methods, ["thread/loaded/list", "thread/read"])
+
+    def test_observer_keeps_paging_until_every_target_is_found(self):
+        cursors = []
+        def call(method, params):
+            if method == "thread/loaded/list":
+                cursors.append(params["cursor"])
+                if params["cursor"] is None:
+                    return {"data": [OTHER], "nextCursor": "second"}
+                return {"data": [TID], "nextCursor": "unneeded"}
+            return {"thread": {"id": params["threadId"], "status": {"type": "active"}}}
+
+        self.assertEqual(sample(call, [OTHER, TID], Signals()), {OTHER, TID})
+        self.assertEqual(cursors, [None, "second"])
+
     def test_observer(self):
         s=Signals()
         methods=[]

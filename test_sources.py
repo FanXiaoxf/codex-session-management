@@ -1,5 +1,6 @@
 """Isolated tests of the local providers, project inventory and source switching."""
 from contextlib import closing
+from datetime import datetime, timezone
 import io
 import json
 from pathlib import Path
@@ -111,6 +112,63 @@ class Sources(unittest.TestCase):
                   if r["id"].endswith(RUNNING)}
         self.assertEqual(states, {"Codex": ("重连中", 2), "DSH": ("运行中", 2), "WorkBuddy": ("待确认", 1)})
         self.assertEqual({a["id"] for a in snapshot["alerts"]}, {QUESTION, "workbuddy:" + RUNNING})
+
+    def test_side_chat_rollout_and_split_ack_are_scoped_to_codex(self):
+        # All three clients have the same raw ID and project. Only Codex has
+        # a parent and a newer turn in its rollout than in the history index.
+        side = "33333333-3333-4333-8333-333333333333"
+        self.write_dsh(side, question="dsh-call")
+        self.insert_wb(side, state="pending")
+        path = self.monitor.home / "sessions" / "side.jsonl"
+        path.parent.mkdir()
+        path.write_text(json.dumps(dict(type="session_meta", payload=dict(id=side))) + "\n", encoding="utf-8")
+
+        def append(kind, stamp):
+            when = datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+            payload = dict(type=kind, turn_id="side-turn", started_at=self.now - 3)
+            with path.open("a", encoding="utf-8") as fp:
+                fp.write(json.dumps(dict(type="event_msg", timestamp=when, payload=payload)) + "\n")
+
+        with closing(sqlite3.connect(self.monitor.home / "state_5.sqlite")) as db, db:
+            db.execute("ALTER TABLE threads ADD COLUMN attached_thread_parent_id")
+            db.execute("INSERT INTO threads VALUES (?, 'Detail', NULL, ?, 'Codex Desktop', 'vscode', ?, 0, ?)",
+                       (side, self.now, str(path), QUESTION))
+        append("task_started", self.now - 3)
+        bridge = self.start()
+        self.assertEqual(bridge.rows[side]["source"], "会话日志")
+        self.assertEqual(bridge.rows[side]["project_key"], project_key(self.project))
+        append("task_complete", self.now)
+        bridge.refresh()
+        wd, dsh = "workbuddy:" + side, "dsh:session-" + side
+        alerts = {a["id"]: a for a in bridge.snapshot()["alerts"]}
+        self.assertEqual(set(alerts), {QUESTION, side, wd, dsh})
+        with patch("pulse.sys.platform", "win32"), patch("os.startfile", create=True) as launch:
+            packet = bridge.command(dict(op="open", split=True, **alerts[side]))
+            self.assertEqual((packet["type"], packet["parent_id"]), ("side_chat", QUESTION))
+            launch.assert_called_once_with("codex://threads/" + QUESTION)
+            bridge.command(dict(op="side_opened", **alerts[side]))
+            self.assertEqual({a["id"] for a in bridge.snapshot()["alerts"]}, {QUESTION, wd, dsh})
+            with patch("pulse._side_details") as lookup:
+                self.assertIsNone(bridge.command(dict(op="open", split=True, **alerts[wd])))
+                launch.assert_called_with("workbuddy://chat/" + side)
+                reply = bridge.command(dict(op="open", split=True, **alerts[dsh]))
+                self.assertIn("主窗口", reply["text"])
+                launch.assert_called_with("dsh://open")
+                lookup.assert_not_called()
+
+    def test_disabling_codex_invalidates_split_and_stale_clicks(self):
+        self.insert_wb(state="pending")
+        bridge = self.start(["Codex", "WorkBuddy"])
+        alert = next(a for a in bridge.snapshot()["alerts"] if a["id"] == QUESTION)
+        with patch.object(self.monitor, "open", return_value={"type": "side_chat"}) as launch:
+            bridge.command(dict(op="open", split=True, **alert))
+            self.assertIsNotNone(bridge.pending_side)
+            bridge.command(dict(op="sources", sources=["WorkBuddy"]))
+            self.assertIsNone(bridge.pending_side)
+            bridge.command(dict(op="side_opened", **alert))
+            self.assertTrue(bridge.command(dict(op="open", split=True, **alert))["error"])
+            launch.assert_called_once()
+        self.assertEqual([a["id"] for a in bridge.snapshot()["alerts"]], ["workbuddy:" + QUESTION])
 
     def test_offline_source_does_not_block_others_or_keep_disabled_rows(self):
         self.insert_wb(state="pending")

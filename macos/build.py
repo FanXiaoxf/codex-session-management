@@ -14,7 +14,8 @@ ROOT = PACKAGE.parent
 # Preserve macOS preferences and upgrade identity across the display name change.
 IDENTIFIER = "local.pulse.codex.sessions"
 BACKEND = ("pulse.py", "pulse_alerts.py", "pulse_attention.py", "pulse_bridge.py",
-           "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py", "pulse_sources.py")
+           "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py",
+           "pulse_rollout.py", "pulse_sources.py")
 
 
 def assemble(folder: Path, executable: Path, python: Path) -> Path:
@@ -101,9 +102,10 @@ def main() -> int:
         print(f"已生成 {app}", flush=True)
         if args.run:
             launch = ["/usr/bin/open"]
-            if os.environ.get("CODEX_HOME"):
-                home = Path(os.environ["CODEX_HOME"]).expanduser().resolve()
-                launch.extend(["--env", f"CODEX_HOME={home}"])
+            for key in ("CODEX_HOME", "DSH_HOME", "WORKBUDDY_HOME"):
+                if os.environ.get(key):
+                    home = Path(os.environ[key]).expanduser().resolve()
+                    launch.extend(["--env", f"{key}={home}"])
             subprocess.run([*launch, app], check=True)
     except (RuntimeError, ImportError, OSError, subprocess.CalledProcessError, plistlib.InvalidFileException) as exc:
         print(f"Puppy 构建或启动失败。{exc}", file=sys.stderr)

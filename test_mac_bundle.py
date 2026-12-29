@@ -2,6 +2,7 @@
 from contextlib import redirect_stderr
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import plistlib
 import subprocess
@@ -29,11 +30,22 @@ class MacBundleTests(unittest.TestCase):
             self.assertEqual(info[key], "Puppy")
         self.assertEqual(info["PuppyPython"], sys.executable)
         self.assertEqual(info["CFBundleIdentifier"], build.IDENTIFIER)
+        self.assertEqual(build.IDENTIFIER, "local.pulse.codex.sessions")
         self.assertTrue(info["LSUIElement"])
         self.assertTrue((self.content / "MacOS" / info["CFBundleExecutable"]).is_file())
         files = {p.name for p in (self.content / "Resources/backend").iterdir()}
         self.assertEqual(files, set(build.BACKEND))
+        self.assertTrue({"pulse_rollout.py", "pulse_sources.py"} <= files)
         self.assertFalse(files.intersection({"pulse_ui.py", "manage_hooks.py", "pulse_desktop.py"}))
+
+    def test_launch_forwards_all_custom_source_homes(self):
+        homes = {key: str(self.home / key) for key in ("CODEX_HOME", "DSH_HOME", "WORKBUDDY_HOME")}
+        with patch.dict(os.environ, homes), patch("sys.argv", ["build.py", "--run"]), \
+                patch("macos.build.build", return_value=self.app), patch("builtins.print"), \
+                patch("macos.build.subprocess.run") as run:
+            self.assertEqual(build.main(), 0)
+        args = [arg for key, home in homes.items() for arg in ("--env", f"{key}={home}")]
+        run.assert_called_once_with(["/usr/bin/open", *args, self.app], check=True)
 
     def test_wrong_build_python_stops_before_swift(self):
         with patch.object(build, "sys", platform="darwin", version_info=(3, 13, 0)), \
@@ -87,9 +99,11 @@ class MacBundleTests(unittest.TestCase):
         self.assertEqual([r["group"] for r in initial["rows"]], [1, 2])
         self.assertEqual(len(initial["alerts"]), 1)
         key = initial["rows"][0]["project_key"]
+        (Path(env["DSH_HOME"]) / "storages/session_projcache/sessions").mkdir(parents=True)
         ops = [{"op": "select", "keys": [key], "ticket": "filter"},
                {"op": "dismiss", **initial["alerts"][0]},
                {"op": "select", "keys": None, "ticket": "restore"},
+               {"op": "sources", "sources": ["DSH"], "ticket": "switch"},
                {"op": "quit"}]
         frames = [json.loads(line) for line in run("-c", boot, data=b"".join(
             json.dumps(op).encode() + b"\n" for op in ops))]
@@ -105,6 +119,10 @@ class MacBundleTests(unittest.TestCase):
         self.assertEqual(restored["alerts"], [])
         path = self.home / "Library/Application Support/Puppy/projects.json"
         self.assertIsNone(json.loads(path.read_text(encoding="utf-8"))["projects"])
+        switched = next(f for f in frames if f.get("ticket") == "switch")
+        self.assertEqual(switched["sources"], ["DSH"])
+        self.assertEqual(switched["rows"], [])
+        self.assertEqual(json.loads(path.with_name("sources.json").read_text(encoding="utf-8"))["sources"], ["DSH"])
 
     def test_mac_entry_routes_gui_and_preserves_cli(self):
         with patch.object(pulse, "sys", platform="darwin", executable=sys.executable, stdout=sys.stdout), \
@@ -116,6 +134,7 @@ class MacBundleTests(unittest.TestCase):
             with patch("sys.argv", ["pulse.py", "--tk"]), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                 pulse.main()
             with patch("sys.argv", ["pulse.py", "--summary"]), patch("pulse.Monitor") as monitor, \
+                    patch("pulse.selection_path", return_value=self.home / "projects.json"), \
                     patch("pulse.load_scope", return_value=(None, 0, False)), patch("builtins.print"):
                 monitor.return_value.snapshot.return_value = []
                 pulse.main()
