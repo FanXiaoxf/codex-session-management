@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 
 [assembly: AssemblyProduct("Puppy")]
 [assembly: AssemblyTitle("Puppy · 会话浮窗")]
-[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyVersion("0.9.0.0")]
 // The in-box csc build has no project file to opt WPF into per-monitor DPI.
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 

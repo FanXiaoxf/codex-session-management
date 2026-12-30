@@ -71,12 +71,34 @@ partial class PuppyWindow {
         group.Children.Add(button);
         return button;
     }
+    PuppyWindow demoWindow;
+    void ShowDemo(string option){
+        DismissSheets();
+        if(demoWindow!=null && demoWindow.mode!=option)demoWindow.Close();
+        if(demoWindow!=null){
+            demoWindow.Toggle(false);
+            demoWindow.Activate();
+            return;
+        }
+        demoWindow=new PuppyWindow(pythonPath,option){Owner=this};
+        demoWindow.Closed+=(s,e)=>demoWindow=null;
+        demoWindow.Show();
+    }
     void Settings(){
         var items=OptionPage("选项");
         sheet.Tag=(Action)Settings;
         var group=OptionGroup(items);
+        if(OfflineDemo){
+            Option(group,"quit","退出离线模拟",null,QuitPuppy);
+            AddHint(items,"点击会话可以切换等待、运行中和结束状态。模拟窗口只读写临时文件，关闭后清空。");
+            return;
+        }
         Option(group,"window","会话来源",packet.sources.Length==1?packet.sources[0]:
             "已启用 "+packet.sources.Length+" 个",SourceOptions).IsEnabled=loaded;
+        if(mode==""){
+            Option(group,"beaker","模拟 Claude Code","无需登录",()=>ShowDemo("--claude-demo"));
+            Option(group,"beaker","模拟 Antigravity","无需登录",()=>ShowDemo("--antigravity-demo"));
+        }
         Option(group,"tray","后台运行","隐藏到系统托盘",RunInBackground);
         Option(group,"moon","勿扰模式",QuietLabel,QuietOptions);
         Option(group,"bell","后台通知",noticeNames[(int)notices],NotificationOptions);
@@ -96,13 +118,16 @@ partial class PuppyWindow {
     }
     void SourceOptions(){
         var items=OptionPage("会话来源",Settings);
-        var names=new[]{"Codex","DSH","WorkBuddy"};
+        var names=new[]{"Codex","DSH","WorkBuddy","Claude Code","Antigravity"};
         var hints=new[]{"桌面会话、审批与提问，可直接打开会话",
             "DeepSeek Harness · 点击会话唤起主窗口",
-            "本机任务和状态，可直接打开会话"};
+            "本机任务和状态，可直接打开会话",
+            "桌面版、VS Code 和终端的本机会话，自动去重",
+            "Agent Manager · 打开桌面端后按 Ctrl+K 搜索会话"};
         var draft=new HashSet<string>(packet.sources);
         var group=OptionGroup(items);
         var marks=new List<Action>();
+        bool filtered=false;
         Action render=null;
         for(int i=0;i<names.Length;i++){
             string name=names[i];
@@ -110,7 +135,10 @@ partial class PuppyWindow {
             if(i>0)Put(row,Box(Line,0),16,0,W-64,1);
             Put(row,Text(name,15,Ink,true),16,8,190,24);
             if(packet.sources.Contains(name)){
-                var count=Text("当前 "+packet.rows.Count(r=>r.provider==name)+" 条",12,Sub);
+                int visible=packet.rows.Count(r=>r.provider==name), total=0;
+                bool hidden=packet.source_counts!=null && packet.source_counts.TryGetValue(name,out total) && total>visible;
+                filtered|=hidden;
+                var count=Text(hidden?"显示 "+visible+" / "+total+" 条":"当前 "+visible+" 条",12,Sub);
                 count.TextAlignment=TextAlignment.Right;
                 Put(row,count,225,8,119,24);
             }
@@ -130,7 +158,8 @@ partial class PuppyWindow {
             });
             group.Children.Add(button);
         }
-        AddHint(items,"可多选。只读取勾选来源的本机索引，沿用当前项目和时间筛选。");
+        AddHint(items,filtered?"部分会话被时间筛选隐藏。按 Ctrl+P，将「会话时间」改为「不限」即可查看。":
+            "可多选。只读取勾选来源的本机记录，沿用当前项目和时间筛选。");
         var label=Text("应用",14,"#FFFFFF",true);
         label.TextAlignment=TextAlignment.Center;
         var apply=Tap(label,"应用会话来源",()=>{

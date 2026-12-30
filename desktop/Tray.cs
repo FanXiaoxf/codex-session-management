@@ -22,7 +22,7 @@ partial class PuppyWindow {
         if(baseline || Muted || notices==NoticeMode.Silent || fresh.Count==0)return null;
         var labels=state.rows.Where(r=>fresh.Contains(r.token) &&
                 (notices==NoticeMode.Standard || r.status=="待审批" || r.status=="待回复" || r.status=="待确认"))
-            .GroupBy(r=>r.status=="本轮结束" && r.provider!="DSH"?"已完成":r.status)
+            .GroupBy(r=>r.status=="本轮结束" && !r.OpensManager?"已完成":r.status)
             .Select(g=>g.Count()+" 条"+g.Key);
         string summary=String.Join(" · ",labels);
         return summary.Length==0?null:summary;

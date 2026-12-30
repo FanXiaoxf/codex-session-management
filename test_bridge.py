@@ -74,7 +74,7 @@ class BridgeTests(unittest.TestCase):
         self.monitor.rows += [row("待审批", id=OTHER, openable=False)]
         snapshot = self.scan()
         self.assertEqual(set(snapshot), {"type", "rows", "projects", "selected", "max_days", "keep_active",
-                                         "alerts", "notice", "error", "sources", "warning"})
+                                         "alerts", "notice", "error", "sources", "source_counts", "warning"})
         self.assertEqual(snapshot["sources"], ["Codex"])
         self.assertEqual(snapshot["type"], "snapshot")
         self.assertIsNone(snapshot["selected"])

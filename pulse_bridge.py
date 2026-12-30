@@ -26,6 +26,10 @@ def _token(row):
     key = event_key(row)
     if row.get("parent_id"):
         key += (row["parent_id"], row.get("parent_path"))  # Invalidate stale nested routes too.
+    # Desktop can re-import the same CLI history under a new local ID.
+    # A stale click must never target the replacement window.
+    if row.get("desktop_id"):
+        key += (row["desktop_id"],)
     identity = json.dumps(key, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
@@ -71,6 +75,7 @@ class Bridge:
         self.alerts = AlertQueue()
         self.pending_side = None
         self.rows = {}
+        self.source_counts = {}
         self.projects = []
         self.notice = ""
         self.error = ""
@@ -110,6 +115,9 @@ class Bridge:
             # Track the full selected projects so widening the time window does
             # not turn a dismissed request into a new one.
             self.alerts.update(rows, self.selected)
+            self.source_counts = Counter(r.get("provider", "Codex") for r in rows
+                                         if r.get("openable", True) and
+                                         (self.selected is None or r["project_key"] in self.selected))
             self.rows, self.projects = public, projects
             self.notice = self.monitor.notice
             self.error = "项目设置无法读取，请重新选择项目" if self.selected == frozenset() else ""
@@ -141,7 +149,8 @@ class Bridge:
             if row and row["token"] == _token(event):
                 alerts.append({"id": row["id"], "token": row["token"]})
         return dict(type="snapshot", rows=rows, projects=self.projects, max_days=self.max_days,
-                    sources=list(self.monitor.sources), warning=getattr(self.monitor, "warning", ""),
+                    sources=list(self.monitor.sources), source_counts=dict(self.source_counts),
+                    warning=getattr(self.monitor, "warning", ""),
                     keep_active=self.keep_active,
                     selected=None if self.selected is None else sorted(self.selected),
                     alerts=alerts, notice=self.notice, error=self.error)
@@ -153,6 +162,7 @@ class Bridge:
         save_selection(self.preferences, selected, max_days, keep_active)
         self.selected, self.max_days, self.keep_active = selected, max_days, keep_active
         self.pending_side = None
+        self.source_counts = {}
         self.alerts.restrict(selected)
         # If the next scan fails, neither the cached rows nor the observer may
         # continue exposing a project which the user just switched off.
@@ -174,6 +184,7 @@ class Bridge:
         self.monitor.sources = sources
         if "Codex" not in sources:
             self.pending_side = None
+        self.source_counts = {}
         self.alerts.restrict_sources(sources)
         self._restrict_cached_rows()
         self.projects = []
@@ -194,13 +205,19 @@ class Bridge:
             self.pending_side = None
             name = self.rows[tid]["provider"]
             try:
-                result = self.monitor.open(tid, split=True) if split else self.monitor.open(tid)
+                result = self.monitor.open(tid, split=True) if split and name == "Codex" else self.monitor.open(tid)
             except ParentOutOfScope as exc:
                 return _message(str(exc))
             except Exception:
+                if name == "Claude Code":
+                    if self.rows[tid]["source"] == "桌面版":
+                        return _message("无法打开 Claude 桌面版，请检查应用安装和会话是否仍可用")
+                    return _message("无法恢复，请检查原项目目录和 Claude Code 命令")
                 return _message(f"打开失败，请检查 {name} 客户端后重试")
             if name == "DSH":
                 return _message("已请求打开 DSH，请在主窗口选择会话", False)
+            if name == "Antigravity" and result:
+                return _message(result, False)
             if split and isinstance(result, dict) and result.get("type") == "side_chat":
                 # Launching the parent alone does not confirm that the side tab opened.
                 # Event tokens survive a second click. Correlate each Windows
@@ -211,10 +228,14 @@ class Bridge:
                 return dict(result, token=token)
             if not self.alerts.launched(tid):
                 return _message("已请求打开主会话，请在摘要中选择对应的侧边聊天", False)
+            if getattr(self.monitor, "simulation", False) is True:
+                self.refresh()
 
     def command(self, cmd):
         """Process a single input. Return an optional message before the next snapshot."""
         op = cmd.get("op")
+        if getattr(self.monitor, "simulation", False) is True and op not in ("open", "dismiss", "select", "refresh"):
+            return _message("模拟窗口仅使用临时会话")
         if op in ("open", "dismiss"):
             return self._activate(op, cmd.get("id"), cmd.get("token"), cmd.get("split") is True,
                                   cmd.get("jump_id"))
@@ -330,7 +351,15 @@ def main():
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n", write_through=True)
     try:
-        serve(Monitor(), selection_path(), sys.stdin, sys.stdout)
+        if sys.argv[1:] in (["--claude-demo"], ["--antigravity-demo"]):
+            if sys.argv[1] == "--antigravity-demo":
+                from pulse_antigravity_demo import simulation
+            else:
+                from pulse_claude_demo import simulation
+            with simulation() as (monitor, preferences):
+                serve(monitor, preferences, sys.stdin, sys.stdout)
+        else:
+            serve(Monitor(), selection_path(), sys.stdin, sys.stdout)
     except (BrokenPipeError, KeyboardInterrupt):
         pass
 

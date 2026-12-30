@@ -92,7 +92,8 @@ struct SessionsPanel: View {
                                 SessionCell(row: row, privacy: model.privacy, now: context.date)
                             }
                             .disabled(!model.canAct)
-                            .help(row.providerName == "DSH" ? "点击打开 DSH 主窗口" : "\(row.source) · \(row.evidence)")
+                            .help(row.providerName == "Antigravity" ? "打开 Agent Manager 后按 ⌘K 搜索会话" :
+                                row.providerName == "DSH" ? "点击打开 DSH 主窗口" : "\(row.source) · \(row.evidence)")
                             if row.id != rows.last?.id { Divider().padding(.leading, 64) }
                         }
                     }
@@ -108,8 +109,11 @@ struct SessionsPanel: View {
         Menu {
             Menu("会话来源") {
                 let selected = model.snapshot.sources ?? ["Codex"]
-                ForEach(["Codex", "DSH", "WorkBuddy"], id: \.self) { name in
-                    Toggle(name, isOn: Binding(get: { selected.contains(name) }, set: { enabled in
+                ForEach(["Codex", "DSH", "WorkBuddy", "Claude Code", "Antigravity"], id: \.self) { name in
+                    let visible = model.snapshot.rows.filter { $0.providerName == name }.count
+                    let total = model.snapshot.source_counts?[name] ?? visible
+                    let label = total > visible ? "\(name) · 显示 \(visible) / \(total) 条" : name
+                    Toggle(label, isOn: Binding(get: { selected.contains(name) }, set: { enabled in
                         let names = enabled ? selected + [name] : selected.filter { $0 != name }
                         if !names.isEmpty { model.send(.sources(names, ticket: UUID().uuidString)) }
                     }))
@@ -185,7 +189,7 @@ private struct SessionCell: View {
             Badge(session: row)
             VStack(alignment: .leading, spacing: 5) {
                 Text(privacy ? "已隐藏会话" : row.title).font(.system(size: 15, weight: .semibold))
-                Text("\(row.providerName)  ·  " + (privacy ? row.age(at: now) : "\(row.project)  ·  \(row.age(at: now))"))
+                Text("\(row.clientName)  ·  " + (privacy ? row.age(at: now) : "\(row.project)  ·  \(row.age(at: now))"))
                     .foregroundColor(.secondary).font(.callout)
             }
             .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)

@@ -66,7 +66,9 @@ partial class PuppyWindow {
         string query=sessionSearch.Text.Trim();
         if(query.Length==0)return packet.rows;
         // In privacy mode only the aliases that appear on screen are searchable.
-        return packet.rows.Where(r=>(!privacy && r.provider.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0) ||
+        string providerQuery=query.Replace(" ","");
+        return packet.rows.Where(r=>(!privacy && (r.provider.Replace(" ","").IndexOf(providerQuery,StringComparison.OrdinalIgnoreCase)>=0 ||
+            r.Client.Replace(" ","").IndexOf(providerQuery,StringComparison.OrdinalIgnoreCase)>=0)) ||
             RowName(r).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 ||
             ProjectName(r).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
     }

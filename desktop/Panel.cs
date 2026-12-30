@@ -96,7 +96,7 @@ partial class PuppyWindow {
         Put(panel,header,0,0,W,68);
         Drag(header,false);
         AddHeaderIcon(header);
-        var logo=Text("Puppy",24,Ink,true);
+        var logo=OfflineDemo?Text("离线模拟",18,Blue,true):Text("Puppy",24,Ink,true);
         logo.FontFamily=new FontFamily("Segoe UI");logo.FontWeight=FontWeights.Bold;
         Put(header,logo,59,15,85,36);
         var folder=Across();
@@ -352,8 +352,8 @@ partial class PuppyWindow {
         if(!first)line.Children.Add(new Border{Height=1,Margin=new Thickness(64,0,15,0),
             VerticalAlignment=VerticalAlignment.Top,Background=B(Line)});
         Put(line,Badge(r,dark),14,15,37,37);
-        string title=RowName(r), subtitle=r.provider+"  ·  "+ProjectName(r)+"  ·  "+Age(r.updated);
-        string status=r.status=="本轮结束" && r.provider!="DSH"?"已完成":r.status;
+        string title=RowName(r), subtitle=r.Client+"  ·  "+ProjectName(r)+"  ·  "+Age(r.updated);
+        string status=r.status=="本轮结束" && !r.OpensManager?"已完成":r.status;
         double right=status.Length>=4?108:96;
         Put(line,Text(title,14.5,Ink,true),64,10,W-32-64-right,24);
         Put(line,Text(subtitle,12.5,Sub),64,35,W-32-64-right,22);
@@ -361,6 +361,10 @@ partial class PuppyWindow {
         Put(line,label,W-32-right,0,right-43,68);
         string hint=privacy?title:title+"\n"+subtitle+"\n"+r.source+" · "+r.evidence;
         if(r.provider=="DSH")hint+="\n点击打开 DSH 主窗口，需手动选择会话";
+        if(r.provider=="Antigravity" && !OfflineDemo)hint+="\n打开 Agent Manager 后按 Ctrl+K 搜索会话";
+        if(OfflineDemo)hint+="\n点击切换模拟状态，不会打开真实客户端";
+        else if(r.provider=="Claude Code")hint+=r.source=="桌面版"?"\n请求 Claude 桌面版打开会话":
+            r.source=="VS Code"?"\n优先在 VS Code 中恢复会话":"\n在原项目的终端中恢复会话";
         return WithPin(line,r,hint);
     }
 }

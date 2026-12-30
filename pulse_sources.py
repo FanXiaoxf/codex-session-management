@@ -9,7 +9,7 @@ import sqlite3
 from pulse_projects import save_json, updated_seconds
 
 
-PROVIDERS = ("Codex", "DSH", "WorkBuddy")
+PROVIDERS = ("Codex", "DSH", "WorkBuddy", "Claude Code", "Antigravity")
 DEFAULT_SOURCES = ("Codex",)
 ID = re.compile(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", re.I)
 
@@ -54,8 +54,8 @@ def _title(value, tid):
     return "会话 " + tid[-6:]
 
 
-def _session(provider, tid, cwd, title, updated, status, evidence, turn=None, requests=()):
-    return dict(id=provider.lower() + ":" + tid, provider=provider, cwd=cwd,
+def session_row(provider, tid, cwd, title, updated, status, evidence, turn=None, requests=()):
+    return dict(id=provider.lower().replace(" ", "") + ":" + tid, provider=provider, cwd=cwd,
                 title=_title(title, tid), updated_at=updated, updated=updated,
                 status=status, evidence=evidence, source="本机索引", turn=turn,
                 pending=status in ("待回复", "待确认"), openable=True,
@@ -93,7 +93,7 @@ def _dsh_record(tid, record, modified):
         status, evidence = "本轮结束", "本轮已关闭，未区分结果"
     else:
         status, evidence = "待核实", "缺少本轮状态"
-    return _session("DSH", tid, cwd, value("title"), updated, status, evidence, turn, active)
+    return session_row("DSH", tid, cwd, value("title"), updated, status, evidence, turn, active)
 
 
 class DshIndex:
@@ -194,5 +194,5 @@ def workbuddy_sessions(home=None):
             evidence = "任务状态 " + state if state in WORKBUDDY_STATES else "没有明确的任务状态"
             # No turn ID is stored here. Use actual task activity, never the
             # updated_at of a title edit, to distinguish successive events.
-            rows.append(_session("WorkBuddy", tid, cwd, title, updated, status, evidence, activity or None))
+            rows.append(session_row("WorkBuddy", tid, cwd, title, updated, status, evidence, activity or None))
     return rows

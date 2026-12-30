@@ -1,26 +1,54 @@
-# Puppy · Codex、DSH 和 WorkBuddy 会话浮窗
+# Puppy · Codex、DSH、WorkBuddy、Claude Code 和 Antigravity 会话浮窗
 
-在 [GitHub Releases](https://github.com/FanXiaoxf/codex-session-management/releases) 下载已发布的便携版。下文介绍 0.7.0 源码版，使用多来源功能前请核对下载的版本号。
+在 [GitHub Releases](https://github.com/FanXiaoxf/codex-session-management/releases/latest) 下载 Puppy 0.9.0，提供 Windows x64 便携版和 macOS 通用预览版。
 
 ## 选择会话来源
 
-打开「… → 会话来源」，勾选一个或多个客户端，点「应用」。首次启动和旧版升级都只启用 Codex。可以只选 DSH 或 WorkBuddy，无需安装 Codex。当前项目和时间筛选继续生效。如果启用后看不到新来源，先把项目切到「全部项目」，会话时间切到「不限」。
+打开「… → 会话来源」，勾选一个或多个客户端，点「应用」。没有保存过来源时默认只启用 Codex，升级时沿用已保存的来源。可以单独选择 Antigravity、Claude Code、DSH 或 WorkBuddy，无需安装 Codex。当前项目和时间筛选继续生效。如果启用后看不到新来源，先把项目切到「全部项目」，会话时间切到「不限」。
 
 | 来源 | 本机数据与状态 | 点击会话 |
 | --- | --- | --- |
 | Codex | `~/.codex` 的桌面索引、轮次、提问及可用的实时信号 | 请求打开对应聊天 |
 | DSH（DeepSeek Harness） | `~/.dsh/storages` 中的会话索引和归档清单。识别未答问题、运行中和本轮结束，排除子任务和空白会话 | 唤起 DSH 主窗口，需手动选择会话 |
 | WorkBuddy | `~/.workbuddy/workbuddy.db` 的本机任务。排除已删除、归档、隐藏和后台自动化记录。`pending` 显示为「待确认」 | 请求打开对应聊天 |
+| Claude Code | 合并桌面版 Code 索引、VS Code 插件和终端的本地主会话，按会话 ID 去重。识别运行、提问、计划确认、结束、失败与中断 | 桌面版请求打开原会话，VS Code 优先通过扩展打开，终端会话在原目录恢复 |
+| Antigravity | Google Antigravity 桌面版 Agent Manager 的本地会话摘要。按工作目录归类，支持状态提醒 | 打开桌面应用，按 Ctrl+K 或 ⌘K 搜索标题 |
 
-Puppy 只读启用来源的本机索引，不会把聊天复制到其他客户端。相同工作目录合并为一个项目。每条会话保留自己的来源、置顶和提醒。DSH 的「本轮结束」表示该轮已关闭，无法区分成功和中断。DSH 和 WorkBuddy 的运行状态超过 30 分钟没有更新时显示「待核实」。客户端版本和本机协议注册会影响状态识别与跳转。
+Puppy 只读已启用来源的本机记录，不会把聊天复制到其他客户端。相同工作目录合并为一个项目。每条会话保留自己的来源、置顶和提醒。DSH 的「本轮结束」表示该轮已关闭，无法区分成功和中断。DSH、WorkBuddy 和 Claude Code 的运行状态超过 30 分钟没有更新时显示「待核实」。客户端版本和本机协议注册会影响状态识别与跳转。
 
-Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口点顶部「来源」。SwiftUI 预览版在「… → 会话来源」逐项开关。也可退出浮窗，运行 `python -B pulse.py --set-sources Codex DSH WorkBuddy` 后重开。保留命令中需要的来源即可，`python -B pulse.py --summary` 可查看筛选后的脱敏统计。
+Windows 和 Mac 便携版支持在列表中搜索来源名称，输入 `claudecode` 也能找到 Claude Code。来源页的「显示 0 / 5 条」表示当前项目有 5 条会话，全部被时间筛选隐藏。Tk 兼容窗口点顶部「来源」。SwiftUI 预览版在「… → 会话来源」逐项开关。也可退出浮窗，运行 `python -B pulse.py --set-sources Codex DSH WorkBuddy "Claude Code" Antigravity` 后重开。保留命令中需要的来源即可，`python -B pulse.py --summary` 可查看筛选后的脱敏统计。
 
-来源选择只保存名称，存放在 Windows 的 `%LOCALAPPDATA%\Puppy\sources.json` 或 Mac 的 `~/Library/Application Support/Puppy/sources.json`，与项目范围分开。Puppy 支持用 `CODEX_HOME`、`DSH_HOME`、`WORKBUDDY_HOME` 指定各客户端的数据根目录。
+来源选择只保存名称，存放在 Windows 的 `%LOCALAPPDATA%\Puppy\sources.json` 或 Mac 的 `~/Library/Application Support/Puppy/sources.json`，与项目范围分开。Puppy 支持用 `CODEX_HOME`、`DSH_HOME`、`WORKBUDDY_HOME`、[`CLAUDE_CONFIG_DIR`](https://code.claude.com/docs/en/env-vars) 指定各客户端的数据根目录。
 
 从 Pulse 升级时，如果还没有 `Puppy` 数据目录，程序会继续使用原来的 `Pulse` 目录。请保留该目录中的设置和缓存。两个目录都存在时，程序优先使用 `Puppy`。
 
-[查看来源选择页](design/pulse-07-sources.png) · [查看混合会话列表示例](design/pulse-07-list.png)
+[查看来源选择页](design/puppy-09-sources.png) · [查看混合会话列表示例](design/puppy-09-list.png)
+
+### Google Antigravity 桌面版
+
+在「… → 会话来源」勾选 Antigravity。Windows 也可以先点「… → 模拟 Antigravity」或运行 `dist\Puppy.exe --antigravity-demo`，无需安装客户端。模拟窗口使用临时数据库，点击示例会话可在待确认、运行中和本轮结束之间切换，关闭后清空。
+
+Puppy 默认读取 `~/.gemini/antigravity/conversation_summaries.db` 的[会话摘要字段](https://github.com/tether-org-ai/tether-ai/blob/main/docs/formats/antigravity.md)，也可用 `ANTIGRAVITY_HOME` 指定包含该文件的目录。只接入桌面应用。Puppy 跳过索引中标记的子任务、归档和其他客户端记录，不读取消息正文、提示词预览或登录凭据。多目录会话按第一个可用的本地工作目录归类。缺少摘要库时，可从 `conversations` 中按文件名和时间列出旧会话，状态显示「待核实」。
+
+「本轮结束」包括索引已空闲的会话，无法据此判断任务是否成功。等待或运行状态超过 30 分钟未更新时显示「待核实」。点击条目会唤起桌面应用，提醒仍会保留。在 Antigravity 内按 Windows 的 Ctrl+K 或 Mac 的 ⌘K [搜索会话标题](https://antigravity.google/docs/search/)。尚未验证可直接定位已有会话的链接。
+
+### Claude Code
+
+**无需登录体验**　Windows 浮窗点「… → 模拟 Claude Code」，或运行 `dist\Puppy.exe --claude-demo`。独立窗口会显示三条桌面版会话、一条 VS Code 会话和一条终端会话。点任意会话，状态依次在「待回复 → 运行中 → 已完成」之间切换。可试用搜索、筛选、提醒和置顶。点「… → 退出离线模拟」关闭。演示数据和筛选设置只保存在临时目录，不打开真实客户端、不发送请求，正常退出后清空。
+
+在「… → 会话来源」勾选一次 Claude Code 即可。Windows 和 Mac 便携版可搜索「桌面版」「VS Code」或「终端」。[查看三种客户端的示例](design/puppy-claude.png)
+
+Puppy 将 `~/.claude/projects/<项目目录>/<会话 ID>.jsonl` 与 Claude 桌面版 Code 标签页的 `claude-code-sessions/<组织>/<账号>/local_*.json` 按 `cliSessionId` 合并。只读取本机记录，跳过子代理和已归档的桌面条目。普通 Chat、Cowork 和仅存在于云端的任务不在读取范围内。
+
+Windows 自动查找 `%LOCALAPPDATA%`、`%APPDATA%` 和 Claude 应用包的 `LocalCache` 下的 Claude、Claude-3p 目录。Mac 查找 `~/Library/Application Support` 下的同名目录。可以通过 Puppy 的 `CLAUDE_DESKTOP_HOME` 指定包含 `claude-code-sessions` 的目录。单独设置 `CLAUDE_CONFIG_DIR` 时只读指定的会话目录，如需同时读取桌面记录，请一并设置 `CLAUDE_DESKTOP_HOME`。
+
+桌面版索引可在对话文件清理后保留。仅有索引时，Puppy 显示标题、项目和最近活动时间。有对应错误时间时显示「失败」，否则显示「待核实」。点击桌面条目时，Puppy 按[桌面客户端的会话链接格式](https://github.com/anthropics/claude-code/issues/101545)请求打开原会话。需要已安装并登录对应账号的 Claude 桌面版，跳转效果取决于客户端版本和原会话是否仍可用。
+
+启用后，Puppy 在本机解析 [Claude Code 会话记录](https://code.claude.com/docs/en/how-claude-code-works#work-with-sessions)，后续刷新只处理新增或改写的内容。列表优先显示自定义标题，其次是自动标题，没有标题时显示会话编号后六位。消息正文和工具参数不传给浮窗，也不会另存。时间筛选依据最近的对话事件，重命名不会把旧会话移到今天。
+
+未返回结果的 `AskUserQuestion` 和 `ExitPlanMode` 分别显示「待回复」和「待确认」。等待超过 30 分钟时显示「待核实」。这些提示依赖客户端已写入的事件，普通工具调用不推断为审批。请在 Claude Code 中确认或回复。
+
+点击 VS Code 会话时，Puppy 尝试通过本机 Claude Code 扩展打开。若未检测到扩展或系统无法唤起 VS Code，Puppy 会尝试在原目录运行 [`claude --resume <会话 ID>`](https://code.claude.com/docs/en/cli-reference#cli-flags)。终端恢复需要安装 Claude Code 命令且原目录仍可用。macOS 首次打开终端时可能要求授权。
 
 ## macOS
 
@@ -28,7 +56,7 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 
 将鼠标移到浮窗左上角的信封上，爱心便笺会弹出。按 Esc 收起面板，悬停在没有提醒的胶囊上，小白就会探头。可以左右摸摸头，或点耳朵、鼻子和爪子。有提醒时，点蓝信封上的爱心会飘出两颗心。开启系统或应用的「减少动态效果」后，互动会改用短暂的静态表情。
 
-使用 DMG 时，双击打开 `Puppy-0.7.0-macOS-Universal.dmg`，将 `Puppy.app` 拖到「应用程序」，复制完成后推出镜像，从「应用程序」打开 Puppy。使用 ZIP 时先解压。应用使用临时签名，未经 Apple 公证。详见[使用说明](macos/portable/使用说明.txt)。
+使用 DMG 时，双击打开 `Puppy-0.9.0-macOS-Universal.dmg`，将 `Puppy.app` 拖到「应用程序」，复制完成后推出镜像，从「应用程序」打开 Puppy。使用 ZIP 时先解压。应用使用临时签名，未经 Apple 公证。详见[使用说明](macos/portable/使用说明.txt)。
 
 在 Mac 上按[打包说明](macos/portable/README.md)准备依赖后，运行 `python3.12 -B macos/portable/package.py --dmg`，即可在项目根目录的 `dist/` 中同时生成应用和安装镜像。
 
@@ -38,7 +66,7 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 
 ### 便携版 · Windows x64
 
-从源码构建后，可分享 `dist/Puppy-0.7.0-Windows-x64.zip`，也可单独使用 `dist/Puppy.exe`。收到压缩包后，请先解压，再双击 `Puppy.exe`，在「… → 会话来源」选择已使用的客户端。无需安装 Python，无需管理员权限。程序未签名，使用前请核实来源。
+从源码构建后，可分享 `dist/Puppy-0.9.0-Windows-x64.zip`，也可单独使用 `dist/Puppy.exe`。收到压缩包后，请先解压，再双击 `Puppy.exe`，在「… → 会话来源」选择已使用的客户端。无需安装 Python，无需管理员权限。程序未签名，使用前请核实来源。
 
 程序会使用接收者自己的本机会话和设置。首次启动时会将内置运行文件释放到 `%LOCALAPPDATA%\Puppy\runtime`，后续启动会校验和复用。开机自启动默认关闭，便携版开启后指向当前的 `Puppy.exe`。移动前请先关闭自启动。详见[便携版使用说明](windows/使用说明.txt)。
 
@@ -57,7 +85,7 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 
 **官方桌面审批复测**　先在 Codex 显示本项目的普通聊天，双击 [Verify-Desktop-Approval.cmd](Verify-Desktop-Approval.cmd)。脚本会打开已有的「Puppy 人工审批实测」会话，等待你从该聊天发送只读指令。详见[步骤和验证边界](ATTENTION.md)。这条路径仍待真人完成验证。
 
-> **Puppy 0.7.0 · Windows 11 浮窗**　双击 [Puppy.cmd](Puppy.cmd)，点右上角「全部项目」，搜索并勾选项目，再点「应用」。双箭头或 Esc 将面板收成胶囊。点胶囊展开列表，拖动胶囊或面板顶部可上下左右移动。右下角「…」可以切换会话来源、深色外观、减少动态效果或退出。眼睛按钮隐藏项目和会话名。
+> **Puppy 0.9.0 · Windows 11 浮窗**　双击 [Puppy.cmd](Puppy.cmd)，点右上角「全部项目」，搜索并勾选项目，再点「应用」。双箭头或 Esc 将面板收成胶囊。点胶囊展开列表，拖动胶囊或面板顶部可上下左右移动。右下角「…」可以切换会话来源、深色外观、减少动态效果或退出。眼睛按钮隐藏项目和会话名。
 >
 > **侧边聊天**　每条侧聊独立显示状态和提醒。显示标题时可按 Ctrl+F 搜索「侧边聊天」。在 Windows 原生浮窗里点击侧聊或提醒卡片后，Puppy 先打开主会话，再通过 Windows 辅助功能选中右侧标签。已关闭的标签会从「摘要 → 侧边聊天」里查找。跳转期间请让 Codex 保持在前台。点击已完成的侧聊并发出跳转请求后，面板和已有提醒卡片会收回胶囊。展开面板可查看尚未处理的提醒，新提醒照常弹出。若标题缺失或重名、窗口已切换或客户端控件无法识别，Puppy 会停止自动选择，保留完成提醒。macOS 和 Tk 窗口只打开主会话，请手动选择侧聊并关闭提醒。限定监控项目时，需同时选中主会话所在项目才能跳转。
 >

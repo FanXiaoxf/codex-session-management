@@ -18,6 +18,13 @@ FACE = "Microsoft YaHei UI"
 TABS = ("全部", "待处理", "运行中", "已结束")
 
 
+def _client(row):
+    provider = row.get("provider", "Codex")
+    if provider == "Claude Code" and row.get("source") in ("桌面版", "VS Code", "终端"):
+        return "Claude " + row["source"]
+    return provider
+
+
 def _age(updated):
     stamp = updated_seconds(updated)
     if not stamp:
@@ -147,7 +154,7 @@ class AlertCard(tk.Canvas):
         self.create_text(w-px(18), y, text="×", fill=muted, font=("Segoe UI", 14))
         self.create_text(px(14), px(43), text=_clip(title, self.bold, w-px(28)), anchor="w",
                          fill=ink, font=self.bold)
-        hint = "打开失败 · 重试" if failed else ("打开 DSH  ›" if key[0].startswith("dsh:") else "打开会话  ›")
+        hint = "打开失败 · 重试" if failed else ("打开主窗口  ›" if key[0].startswith(("dsh:", "antigravity:")) else "打开会话  ›")
         self.create_text(px(14), px(68), text=hint, anchor="w", font=self.small,
                          fill=("#ff9996" if dark else "#b32c34") if failed else muted)
         if total > 1:
@@ -480,7 +487,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
             title = row["title"] or row["id"][-8:]
             if privacy.get():
                 project, title = "隐私模式", "会话 " + row["id"][-6:]
-            project = row.get("provider", "Codex") + " · " + project
+            project = _client(row) + " · " + project
             data = (key, row["status"], project, title, index+1, len(items), failed_alert == key)
         else:
             browsing = failed_alert = None
@@ -508,7 +515,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
                 refresh.set()
             else:
                 failed_alert = None
-                if row.get("provider") != "DSH":
+                if row.get("provider") not in ("DSH", "Antigravity"):
                     alerts.launched(row["id"])
         show_alert()
 
@@ -546,7 +553,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
         dialog.geometry(f"+{root.winfo_x()+px(32)}+{root.winfo_y()+px(60)}")
         draft = {name: tk.BooleanVar(value=name in sources) for name in PROVIDERS}
         for name, value in draft.items():
-            label = "DSH · 仅打开主窗口" if name == "DSH" else name
+            label = name + " · 仅打开主窗口" if name in ("DSH", "Antigravity") else name
             tk.Checkbutton(dialog, text=label, variable=value, font=small).pack(anchor="w", padx=16, pady=6)
         info = tk.Label(dialog, text="至少选择一个来源，沿用项目和时间筛选", font=small)
         info.pack(padx=14)
@@ -685,7 +692,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
             canvas.create_oval(px(11), y+px(15), px(19), y+px(23), fill=color, outline="")
             title = "会话 " + row["id"][-6:] if hidden else row["title"] or row["id"][-8:]
             project = labels[row["project_key"]]
-            meta = f"{row.get('provider', 'Codex')}   ·   {project}   ·   {_age(row['updated'])}"
+            meta = f"{_client(row)}   ·   {project}   ·   {_age(row['updated'])}"
             evidence = "会话信息已隐藏" if hidden else f"{row['source']}  ·  {row['evidence']}"
             for offset, value, face, fg, limit in (
                     (19, title, title_face, INK, w-px(129)),
@@ -713,7 +720,7 @@ def run(monitor, opener, preferences=None, *, on_ready=None):
         if pressed and pressed == hit(e):
             try:
                 feedback.configure(text=opener(pressed), fg=MUTED)
-                if not pressed.startswith("dsh:"):
+                if not pressed.startswith(("dsh:", "antigravity:")):
                     alerts.launched(pressed)
             except Exception as exc:
                 feedback.configure(text="跳转失败" if privacy.get() else f"跳转失败 · {str(exc)[:72]}",

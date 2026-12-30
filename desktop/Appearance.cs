@@ -18,7 +18,7 @@ partial class PuppyWindow {
     }
     static bool ValidPin(string key){
         Guid id;
-        string prefix=new[]{"dsh:session-","dsh:","workbuddy:"}.FirstOrDefault(p=>key.StartsWith(p,StringComparison.Ordinal))??"";
+        string prefix=new[]{"dsh:session-","dsh:","workbuddy:","claudecode:local_","claudecode:","antigravity:"}.FirstOrDefault(p=>key.StartsWith(p,StringComparison.Ordinal))??"";
         return Guid.TryParseExact(key.Substring(prefix.Length),"D",out id);
     }
     void LoadLook() {

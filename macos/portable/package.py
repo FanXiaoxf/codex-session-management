@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 from macos.build import BACKEND, IDENTIFIER, install
 
 BUILD = ROOT / "build"
-VERSION = "0.7.0"
+VERSION = "0.9.0"
 RELEASE = f"Puppy-{VERSION}-macOS-Universal"
 RUNTIMES = {a: BUILD / "mac-python" / f"cpython-3.12.13-macos-{a}-none" for a in ARCHES}
 BINARY = "Contents/MacOS/Puppy"
@@ -66,7 +66,8 @@ def assemble(temp):
         out.chmod(0o755)
     info = dict(CFBundleIdentifier=IDENTIFIER, CFBundleName="Puppy", CFBundleDisplayName="Puppy",
                 CFBundleExecutable="Puppy", CFBundlePackageType="APPL", CFBundleIconFile="Puppy.icns",
-                CFBundleShortVersionString=VERSION, CFBundleVersion="3", LSMinimumSystemVersion="13.0",
+                CFBundleShortVersionString=VERSION, CFBundleVersion="6", LSMinimumSystemVersion="13.0",
+                NSAppleEventsUsageDescription="在终端中恢复你点击的 Claude Code 会话。",
                 LSUIElement=True, NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 CFBundleDevelopmentRegion="zh-Hans")
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))

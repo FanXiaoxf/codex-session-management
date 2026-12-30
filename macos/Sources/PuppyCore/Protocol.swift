@@ -9,12 +9,16 @@ package struct Session: Identifiable, Equatable, Decodable {
     package let id, token, project, title, status, evidence, source: String
     package let provider: String?
     package var providerName: String { provider ?? "Codex" }
+    package var clientName: String {
+        providerName == "Claude Code" && ["桌面版", "VS Code", "终端"].contains(source)
+            ? "Claude \(source)" : providerName
+    }
     package let project_key: String
     package let updated: Int64
     package let group: Int
 
     package var event: EventID { EventID(id: id, token: token) }
-    package var displayStatus: String { status == "本轮结束" && providerName != "DSH" ? "已完成" : status }
+    package var displayStatus: String { status == "本轮结束" && !["DSH", "Antigravity"].contains(providerName) ? "已完成" : status }
 
     package func age(at now: Date = Date()) -> String {
         let seconds = max(0, now.timeIntervalSince1970 - Double(updated))
@@ -37,11 +41,12 @@ package struct Snapshot: Equatable, Decodable {
     package let projects: [Project]
     package let selected: [String]?
     package let sources: [String]?
+    package let source_counts: [String: Int]?
     package let alerts: [EventID]
     package let notice, error: String
     package let ticket: String?
 
-    package static let empty = Snapshot(rows: [], projects: [], selected: nil, sources: nil,
+    package static let empty = Snapshot(rows: [], projects: [], selected: nil, sources: nil, source_counts: nil,
                                         alerts: [], notice: "正在连接…", error: "", ticket: nil)
 
     package func rows(in group: Int) -> [Session] {

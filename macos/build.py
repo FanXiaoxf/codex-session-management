@@ -14,8 +14,9 @@ ROOT = PACKAGE.parent
 # Preserve macOS preferences and upgrade identity across the display name change.
 IDENTIFIER = "local.pulse.codex.sessions"
 BACKEND = ("pulse.py", "pulse_alerts.py", "pulse_attention.py", "pulse_bridge.py",
-           "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py",
-           "pulse_rollout.py", "pulse_sources.py")
+           "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py", "pulse_rollout.py",
+           "pulse_sources.py",
+           "pulse_claude.py", "pulse_claude_demo.py", "pulse_antigravity.py", "pulse_antigravity_demo.py")
 
 
 def assemble(folder: Path, executable: Path, python: Path) -> Path:
@@ -36,8 +37,9 @@ def assemble(folder: Path, executable: Path, python: Path) -> Path:
         "CFBundleName": "Puppy",
         "CFBundleDisplayName": "Puppy",
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.7.0",
-        "CFBundleVersion": "3",
+        "CFBundleShortVersionString": "0.9.0",
+        "CFBundleVersion": "6",
+        "NSAppleEventsUsageDescription": "在终端中恢复你点击的 Claude Code 会话。",
         "LSMinimumSystemVersion": "13.0",
         "LSUIElement": True,
         "NSHighResolutionCapable": True,

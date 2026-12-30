@@ -28,6 +28,7 @@ partial class PuppyWindow : Window
     bool compact, dark, privacy, reduced = !SystemParameters.ClientAreaAnimation;
     int generation;
     readonly string mode, workspace;
+    bool OfflineDemo { get { return mode=="--claude-demo" || mode=="--antigravity-demo"; } }
     Bridge backend;
     Packet packet = new Packet { rows=new Row[0], projects=new Project[0], alerts=new Alert[0] };
     bool loaded;
@@ -234,7 +235,8 @@ partial class PuppyWindow : Window
         LoadLook();
         Closed+=(s,e)=>CancelSideChat();
         if(mode=="" || mode=="--check-live")SetupClosing();
-        Title="Puppy · 会话浮窗 "+typeof(PuppyWindow).Assembly.GetName().Version.ToString(3);
+        Title=mode=="--antigravity-demo"?"Puppy · Antigravity 离线模拟":mode=="--claude-demo"?"Puppy · Claude Code 离线模拟":
+            "Puppy · 会话浮窗 "+typeof(PuppyWindow).Assembly.GetName().Version.ToString(3);
         WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.NoResize;
         AllowsTransparency=true; Background=Brushes.Transparent;
         Opacity=opacityPercent/100.0;
@@ -277,7 +279,7 @@ partial class PuppyWindow : Window
         PreviewKeyDown+=Keys;
         if(option!="--preview" && option!="--profile-island"){
             backend=new Bridge(python,workspace,Dispatcher,Receive,mode=="--verify-cycle" &&
-                Environment.GetEnvironmentVariable("PULSE_VERIFY_THREAD")=="manual");
+                Environment.GetEnvironmentVariable("PULSE_VERIFY_THREAD")=="manual",OfflineDemo?mode:null);
             Closed+=(s,e)=>backend.Dispose();
         }
         Loaded+=(s,e)=>{
@@ -294,6 +296,7 @@ partial class PuppyWindow : Window
             else {
                 if(mode=="--check-live" || mode=="--profile-ui" || mode=="--verify-alert" || mode=="--check-dock" || mode=="--verify-cycle")privacy=true;
                 backend.Start();
+                if(OfflineDemo)Later(750,()=>Toast("离线模拟 · 点击会话切换状态",false));
                 if(mode=="")PlayHeaderMail(false);
                 if(mode=="--check-live")CheckLive();
                 if(mode=="--profile-ui")Performance();
@@ -321,7 +324,7 @@ partial class PuppyWindow : Window
         var app=new Application();
         if(Portable){
             // A distributed executable always uses its own interpreter.
-            if(args.Length>1 || (args.Length==1 && args[0]!="--check-live" &&
+            if(args.Length>1 || (args.Length==1 && args[0]!="--check-live" && args[0]!="--claude-demo" && args[0]!="--antigravity-demo" &&
                 !loginModes.Any(m=>args[0]=="--login="+m)))return 1;
             try {
                 string interpreter=PrepareRuntime();

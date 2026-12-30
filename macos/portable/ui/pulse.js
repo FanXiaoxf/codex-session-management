@@ -47,6 +47,7 @@ for (const node of document.querySelectorAll("[data-icon]")) {
 }
 const send = (op, fields={}) => window.webkit.messageHandlers.pulse.postMessage({op,...fields});
 const labels = ["全部","待处理","运行中","已结束"];
+const client = r=>r.provider==="Claude Code" && ["桌面版","VS Code","终端"].includes(r.source) ? "Claude "+r.source : r.provider;
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 const prefs = {theme:"system", privacy:false, reduce:false, quiet:false, pins:[], folded:false};
 let state = {rows:[], projects:[], selected:null, alerts:[], max_days:0, keep_active:false};
@@ -140,8 +141,9 @@ function rowView(r,pinned) {
   const badge = el("i","badge "+style.join(" "));
   badge.append(icon(style[0]));
   const text = el("div","description");
-  text.append(el("span","",title(r)),el("small","",[r.provider,prefs.privacy?"":r.project,ago(r.updated)].filter(Boolean).join("  ·  ")));
-  open.append(badge,text,el("span",style[1],r.status==="本轮结束"&&r.provider!=="DSH"?"已完成":r.status));
+  text.append(el("span","",title(r)),el("small","",[client(r),prefs.privacy?"":r.project,ago(r.updated)].filter(Boolean).join("  ·  ")));
+  if (r.provider==="Antigravity") open.title="打开 Agent Manager 后按 ⌘K 搜索会话";
+  open.append(badge,text,el("span",style[1],r.status==="本轮结束"&&!["DSH","Antigravity"].includes(r.provider)?"已完成":r.status));
   row.append(open,button(pinned?"取消置顶":"置顶",()=>{
     prefs.pins=pinned?prefs.pins.filter(id=>id!==r.id):[r.id,...prefs.pins].slice(0,500);
     save(); render();
@@ -161,7 +163,8 @@ function empty(target,text,pose="") {
   target.append(block);
 }
 function renderList() {
-  const rows=state.rows.filter(r=>!search || [title(r),prefs.privacy?"":r.project+" "+r.provider].join(" ").toLowerCase().includes(search));
+  const rows=state.rows.filter(r=>!search || [title(r),prefs.privacy?"":r.project+" "+r.provider].join(" ").toLowerCase().includes(search)
+    || (!prefs.privacy && [r.provider,client(r)].some(label=>label.replaceAll(" ","").toLowerCase().includes(search.replaceAll(" ","")))));
   $("tabs").replaceChildren(...labels.map((label,n)=>{
     const b=button(label,()=>switchTab(n),n===tab?"active":"");
     b.append(label,el("small","",count(rows,n)));
@@ -224,7 +227,7 @@ function renderIsland(alerts, selected) {
   const row = state.rows.find(r => r.token === alert.token);
   const body = $("alertBody");
   body.firstElementChild.textContent = row.status+" · "+title(row);
-  body.lastElementChild.textContent = prefs.privacy ? row.provider : row.provider+" · "+row.project;
+  body.lastElementChild.textContent = prefs.privacy ? client(row) : client(row)+" · "+row.project;
   body.onclick = () => act("open",alert);
   $("dismiss").onclick = () => act("dismiss",alert);
   $("next").hidden = alerts.length < 2;
@@ -263,7 +266,14 @@ function render(selectedAlert=currentAlert) {
   if (key!==lastRender) {lastRender=key; renderList();}
   $("scopeLabel").textContent=(state.selected?"已选 "+state.selected.length+" 项":"全部项目")+(state.max_days?" · "+state.max_days+" 天":"");
   $("chooseSources").disabled=!loaded||!!pending;
-  $("sourceSummary").textContent=(state.sources||[]).join(" · ");
+  const sources=state.sources||[];
+  $("sourceSummary").textContent=sources.length>2?"已启用 "+sources.length+" 个":sources.join(" · ");
+  if (page==="sources") {
+    const hidden=sources.map(name=>[name,(state.source_counts?.[name]||0)-state.rows.filter(r=>r.provider===name).length])
+      .filter(([,n])=>n>0).map(([name,n])=>name+" "+n+" 条");
+    $("hiddenSources").hidden=!hidden.length;
+    $("hiddenSources").textContent="时间筛选已隐藏 "+hidden.join("、")+"。将会话时间改为「不限」即可查看。";
+  }
   $("status").textContent=state.error||state.warning||(!loaded?"正在连接…":(prefs.quiet?"勿扰中":"监听中")+"  ·  "+(state.selected||state.projects).length+" 个项目");
   $("status").classList.toggle("offline",!!state.error||!!state.warning||!loaded);
   $("status").title=state.notice||"";

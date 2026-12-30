@@ -38,7 +38,12 @@ class Sources(unittest.TestCase):
             id TEXT PRIMARY KEY,cwd,title,custom_title,status,updated_at,last_activity_at,
             deleted_at,is_background_automation,visibility,transport,session_settings)""")
         self.now = int(time.time())
-        self.monitor = Monitor(self.home / ".codex", dsh_home=self.dsh, workbuddy_home=self.wb)
+        self.claude = self.home / ".claude"
+        (self.claude / "projects" / "demo").mkdir(parents=True)
+        self.ag = self.home / ".gemini/antigravity"
+        (self.ag / "conversations").mkdir(parents=True)
+        self.monitor = Monitor(self.home / ".codex", dsh_home=self.dsh, workbuddy_home=self.wb,
+                               claude_home=self.claude, antigravity_home=self.ag)
 
     def write_dsh(self, tid=QUESTION, *, turn=1, opened=None, question=None, child=False, blank=False):
         values = dict(title="DSH 标题", sessionListMetadata=dict(lastPromptAt=self.now*1000, blank=blank),
@@ -66,27 +71,40 @@ class Sources(unittest.TestCase):
 
     def test_existing_preferences_only_read_codex(self):
         save_selection(self.config, {project_key(self.project)}, 7)
-        with patch.object(self.monitor.dsh, "read") as dsh, patch("pulse.workbuddy_sessions") as wb:
+        with (patch.object(self.monitor.dsh, "read") as dsh, patch("pulse.workbuddy_sessions") as wb,
+              patch.object(self.monitor.claude, "read") as claude,
+              patch.object(self.monitor.antigravity, "read") as antigravity):
             bridge = Bridge(self.monitor, self.config)
             bridge.refresh()
             self.assertEqual(bridge.snapshot()["sources"], ["Codex"])
             self.assertEqual(list(bridge.rows), [QUESTION])
             dsh.assert_not_called()
             wb.assert_not_called()
+            claude.assert_not_called()
+            antigravity.assert_not_called()
         self.assertFalse(self.config.with_name("sources.json").exists())
 
     def test_merge_same_project_and_uuid_across_sources(self):
         self.write_dsh(question="opaque-call-id")
         self.insert_wb(state="pending")
+        with closing(sqlite3.connect(self.ag / "conversation_summaries.db")) as ag, ag:
+            ag.execute("CREATE TABLE conversation_summaries(conversation_id,workspace_uris,last_modified_time,status)")
+            ag.execute("INSERT INTO conversation_summaries VALUES(?,?,?,?)",
+                       (QUESTION, json.dumps([Path(self.project).as_uri()]), self.now, "CASCADE_RUN_STATUS_RUNNING"))
+        (self.claude / "projects" / "demo" / (QUESTION + ".jsonl")).write_text(json.dumps(
+            dict(type="user", uuid=RUNNING, sessionId=QUESTION, timestamp=self.now,
+                 cwd=self.project, message=dict(content=SECRET))), encoding="utf-8")
         bridge = self.start()
         snap = bridge.snapshot()
         self.assertNotIn(SECRET, json.dumps(snap))
         self.assertEqual(len(snap["projects"]), 2)
         shared = next(p for p in snap["projects"] if p["key"] == project_key(self.project))
-        self.assertEqual(shared["count"], 3)
-        self.assertEqual(shared["ages"], [dict(days=1, total=3, active=3)])
+        self.assertEqual(shared["count"], 5)
+        self.assertEqual(shared["ages"], [dict(days=1, total=5, active=5)])
         self.assertEqual(len({a["id"] for a in snap["alerts"]}), 3)
-        self.assertEqual(len({r["token"] for r in snap["rows"]}), 4)
+        self.assertEqual(len({r["token"] for r in snap["rows"]}), 6)
+        self.assertEqual(bridge.rows["antigravity:"+QUESTION]["status"], "运行中")
+        self.assertEqual(bridge.rows["claudecode:"+QUESTION]["status"], "运行中")
         self.assertEqual(bridge.rows["workbuddy:"+QUESTION]["title"], "自定义")
         self.assertEqual(bridge.rows["workbuddy:"+QUESTION]["status"], "待确认")
         self.assertEqual(bridge.rows["dsh:session-"+QUESTION]["status"], "待回复")
@@ -95,7 +113,7 @@ class Sources(unittest.TestCase):
         self.assertNotIn("opaque-call-id", json.dumps(snap))
         bridge.command(dict(op="select", keys=[shared["key"]], max_days=3))
         self.assertEqual({r["provider"] for r in bridge.rows.values()}, set(PROVIDERS))
-        self.assertEqual(len(bridge.rows), 3)
+        self.assertEqual(len(bridge.rows), 5)
         self.assertEqual(load_sources(self.config), PROVIDERS)
 
     def test_retry_only_affects_codex_when_sources_share_a_session_id(self):

@@ -2,7 +2,11 @@
 
 需要可分发的 DMG 或 ZIP 时，按[通用版打包说明](portable/README.md)构建。通用版采用 AppKit 和 WebKit，内置 Python，支持 Apple 芯片和 Intel，详见[便携版说明](portable/使用说明.txt)。下面介绍的是独立的 SwiftUI 源码版本。
 
-在「… → 会话来源」勾选 Codex、DSH 或 WorkBuddy。默认只启用 Codex。需要只保留另一个来源时，先开启它，再取消 Codex。来源偏好保存在 `~/Library/Application Support/Puppy/sources.json`。
+在「… → 会话来源」勾选 Codex、DSH、WorkBuddy、Claude Code 或 Antigravity。默认只启用 Codex。需要只保留另一个来源时，先开启它，再取消 Codex。来源偏好保存在 `~/Library/Application Support/Puppy/sources.json`。
+
+Antigravity 支持桌面版 Agent Manager。默认读取 `~/.gemini/antigravity/conversation_summaries.db`，可用 `ANTIGRAVITY_HOME` 指定该文件所在目录。点击条目唤起应用，按 ⌘K 搜索会话标题。
+
+Claude Code 读取 `~/.claude/projects` 的主会话，并合并 `~/Library/Application Support/Claude` 和 `Claude-3p` 下的 Code 会话索引。自定义目录时分别设置 `CLAUDE_CONFIG_DIR` 与 `CLAUDE_DESKTOP_HOME`。桌面版通过会话链接请求打开，VS Code 创建的会话优先通过扩展打开，终端恢复需要安装 `claude` 命令并允许系统打开终端。
 
 本版在 Windows 上开发，已验证 Python 会话读取、筛选和提醒逻辑，Swift 源文件已做语法解析。**尚未在 Mac 上编译或运行原生界面**。源码包中不含预编译的应用或 Python 解释器。
 
@@ -30,7 +34,7 @@ python3.12 -B macos/build.py --check --run
 | 点击双箭头或按 Esc | 收成胶囊。铃铛、波形和对勾分别统计待处理、运行中、已结束。点击胶囊展开 |
 | 拖动胶囊或标题空白处 | 移动窗口并记住位置。靠边松手可吸附，按住 Option 松手跳过吸附 |
 | 点击「全部项目」 | 搜索、勾选后应用。「全部项目」会跟踪未来新增项目，「全选当前」只保存现有清单。Esc 放弃草稿 |
-| 点击会话或提醒 | 重新核对会话后，向 Codex 或 WorkBuddy 请求打开聊天。DSH 只唤起主窗口。点击「下一条」切换提醒，× 只关闭当前提醒 |
+| 点击会话或提醒 | 重新核对会话后，向 Codex 或 WorkBuddy 请求打开聊天，Claude Code 尝试恢复会话。DSH 只唤起主窗口。点击「下一条」切换提醒，× 只关闭当前提醒 |
 | 点击眼睛或更多菜单 | 隐藏标题和项目名，切换外观、减少动态效果或关闭吸附。隐藏名称时项目搜索停用 |
 | 点击菜单栏波形图标 | 找回浮窗、移到当前屏幕、重新连接或退出。Puppy 不在 Dock 中显示 |
 

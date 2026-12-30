@@ -27,11 +27,11 @@ partial class PuppyWindow {
         var times=new[]{75,180,480,240,120,960};
         var rows=names.Select((s,i)=>new Row {
             id="test000"+i,token="t"+i,project_key=projects[order[i]].key,project=projects[order[i]].label,
-            provider=new[]{"Codex","DSH","WorkBuddy"}[i%3],
-            title=s,status=states[i],updated=Now-times[i],group=1+i/2,source="示例",evidence="预览会话"
+            provider=new[]{"Codex","DSH","WorkBuddy","Claude Code","Antigravity","WorkBuddy"}[i],
+            title=s,status=states[i],updated=Now-times[i],group=1+i/2,source=i==3?"桌面版":"示例",evidence="预览会话"
         }).ToArray();
         return new Packet {type="snapshot",rows=rows,projects=projects.Take(3).ToArray(),alerts=new Alert[0],
-            sources=new[]{"Codex","DSH","WorkBuddy"},error="",notice="示例数据"};
+            sources=new[]{"Codex","DSH","WorkBuddy","Claude Code","Antigravity"},error="",notice="示例数据"};
     }
     static IEnumerable<T> Walk<T>(DependencyObject root) where T:DependencyObject {
         int n=VisualTreeHelper.GetChildrenCount(root);
@@ -96,10 +96,32 @@ partial class PuppyWindow {
         notices=NoticeMode.Focus;
         knownAlerts.Clear();
     }
+    async Task CheckClaudeClients(Packet original){
+        var sample=Examples();
+        sample.sources=new[]{"Claude Code"};
+        sample.rows=sample.rows.Skip(1).ToArray();
+        var clients=new[]{"桌面版","桌面版","VS Code","终端","桌面版"};
+        var titles=new[]{"确认配色方案","整理目录结构","检查页面布局","运行构建检查","补齐单元测试"};
+        for(int i=0;i<sample.rows.Length;i++){
+            var row=sample.rows[i];
+            row.provider="Claude Code";row.source=clients[i];row.title=titles[i];
+        }
+        sample.rows[4].status="本轮结束";
+        Receive(sample);await Task.Delay(450);
+        Save("claude");
+        StartSearch();sessionSearch.Text="桌面版";
+        Expect(results.Length==3 && results.All(r=>r.source=="桌面版"),"Claude Desktop filter");
+        sessionSearch.Text="vscode";
+        Expect(results.Length==1 && results[0].source=="VS Code","Claude VS Code filter");
+        sessionSearch.Text="终端";
+        Expect(results.Length==1 && results[0].source=="终端","Claude terminal filter");
+        EndSearch();Receive(original);await Task.Delay(400);
+    }
     void CheckSessionTools(Packet demo){
         const string uuid="11111111-2222-3333-4444-555555555555";
         Expect(ValidPin(uuid) && ValidPin("workbuddy:"+uuid) && ValidPin("dsh:session-"+uuid) &&
-            ValidPin("dsh:"+uuid) && !ValidPin("unknown:"+uuid) && !ValidPin("workbuddy:test"),"source pins");
+            ValidPin("dsh:"+uuid) && ValidPin("claudecode:"+uuid) && ValidPin("claudecode:local_"+uuid) &&
+            ValidPin("antigravity:"+uuid) && !ValidPin("unknown:"+uuid) && !ValidPin("workbuddy:test"),"source pins");
         ClickControl("置顶会话 · 修复导出数据格式");
         Expect(content.Children[0]==sections[PinnedSection] && counts[0].Text=="6","pin above groups");
         ClickControl("搜索会话");
@@ -109,6 +131,12 @@ partial class PuppyWindow {
         Save("search");
         sessionSearch.Text="workbuddy";
         Expect(results.Length==2 && results.All(r=>r.provider=="WorkBuddy"),"source search");
+        sessionSearch.Text="antigravity";
+        Expect(results.Length==1 && results[0].OpensManager,"Agent Manager search");
+        sessionSearch.Text="claudecode";
+        Expect(results.Length==1 && results[0].provider=="Claude Code","Claude Code search");
+        sessionSearch.Text="桌面版";
+        Expect(results.Length==1 && results[0].Client=="Claude 桌面版","Claude Desktop search");
         sessionSearch.Text="导出";
         Receive(demo);
         Expect(results.Length==1 && results[0].id=="test0004","search after refresh");
@@ -181,10 +209,12 @@ partial class PuppyWindow {
             demo.alerts=new[]{new Alert{id=demo.rows[0].id,token=demo.rows[0].token}};
             Receive(demo);UpdateLayout();
             Expect(Math.Abs(shell.ActualHeight-CardH*CapsuleScale)<1,"scaled alert");
-            await Task.Delay(65);
+            // The perch is attached by a background-priority DispatcherTimer.
+            // Wait for it to run even on a busy desktop before checking its state.
+            for(int wait=0;wait<40 && capsulePuppy==null;wait++)await Task.Delay(25);
             UpdateLayout();
             Expect(capsulePuppy!=null && capsulePuppy.Scene==Pose.Letter && !capsulePuppy.HasAnimatedProperties,
-                "reduced motion keeps the heart visible without animation");
+                "static letter at "+percent+"%: requested="+requestedPose+", loaded="+(capsulePuppy!=null));
             var dogBounds=new Rect(capsulePuppy.TranslatePoint(new Point(),stage),capsulePuppy.RenderSize);
             var cardBounds=new Rect(shell.TranslatePoint(new Point(),stage),shell.RenderSize);
             Expect(new Rect(stage.RenderSize).Contains(dogBounds) && dogBounds.Top<cardBounds.Top &&
@@ -207,6 +237,7 @@ partial class PuppyWindow {
             var demo=Examples();Receive(demo);
             await Task.Delay(470);
             Save("light");
+            await CheckClaudeClients(demo);
             await CheckHeaderMail(demo);
             await CheckPuppies(demo);
             var previous=sections[3].Child;
@@ -259,13 +290,16 @@ partial class PuppyWindow {
             Save("settings");
             Expect(Walk<Button>(sheet).Any(b=>AutomationProperties.GetName(b)=="退出 Puppy") &&
                    Walk<Button>(sheet).Any(b=>AutomationProperties.GetName(b)=="验证审批"),"Puppy and Codex options");
+            demo.source_counts=new Dictionary<string,int>{{"Claude Code",5}};
             ClickControl("会话来源");await Task.Delay(270);
+            Expect(Walk<TextBlock>(sheet).Any(t=>t.Text=="显示 1 / 5 条"),"time-filtered source count");
             Save("sources");
-            ClickControl("Codex");ClickControl("WorkBuddy");ClickControl("DSH");
+            demo.source_counts=null;
+            ClickControl("Codex");ClickControl("WorkBuddy");ClickControl("DSH");ClickControl("Claude Code");ClickControl("Antigravity");
             Expect(!Walk<Button>(sheet).Single(b=>AutomationProperties.GetName(b)=="应用会话来源").IsEnabled,
                 "empty source selection");
-            ClickControl("DSH");ClickControl("WorkBuddy");ClickControl("应用会话来源");
-            Expect(operations.Last().Contains("\"sources\":[\"DSH\",\"WorkBuddy\"]"),"source selection");
+            ClickControl("DSH");ClickControl("WorkBuddy");ClickControl("Claude Code");ClickControl("Antigravity");ClickControl("应用会话来源");
+            Expect(operations.Last().Contains("\"sources\":[\"DSH\",\"WorkBuddy\",\"Claude Code\",\"Antigravity\"]"),"source selection");
             await Task.Delay(210);
             demo.sources=new[]{"DSH","WorkBuddy"};
             Receive(demo);

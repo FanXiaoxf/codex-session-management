@@ -13,6 +13,8 @@ import sys
 import threading
 import time
 from pulse_attention import read_questions, hook_events, hook_attention, session_file
+from pulse_antigravity import AntigravityIndex, open_manager
+from pulse_claude import ClaudeIndex, open_claude
 from pulse_projects import inventory, load_scope, project_key, recent_rows, selection_path, updated_seconds
 from pulse_sources import (DEFAULT_SOURCES, PROVIDERS, DshIndex, load_sources, readonly,
                            save_sources, valid_id, workbuddy_sessions)
@@ -56,6 +58,8 @@ def require_known(thread_id, rows):
         return "workbuddy://chat/" + tid
     if provider == "DSH" and prefix == "dsh" and valid_id(tid.removeprefix("session-")):
         return "dsh://open"
+    if provider == "Antigravity" and prefix == "antigravity" and valid_id(tid):
+        return "antigravity://"
     raise ValueError("找不到这个本机桌面会话")
 
 
@@ -387,11 +391,15 @@ def discover_sessions(db, catalog, workers=False):
 
 
 class Monitor:
-    def __init__(self, home=None, workers=False, *, dsh_home=None, workbuddy_home=None):
+    def __init__(self, home=None, workers=False, *, dsh_home=None, workbuddy_home=None,
+                 claude_home=None, claude_desktop_home=None, antigravity_home=None):
         self.home = (Path(home) if home else codex_home()).resolve()
         self.sources = DEFAULT_SOURCES
         self.dsh = DshIndex(dsh_home)
         self.workbuddy_home = workbuddy_home
+        self.claude = ClaudeIndex(claude_home, claude_desktop_home)
+        self.antigravity = AntigravityIndex(antigravity_home)
+        self._claude_targets = {}
         self.warning = ""
         self.workers = workers
         self.signals = Signals()
@@ -580,20 +588,28 @@ class Monitor:
                     entries.extend(projects)
                     notices.append(self.notice)
                     continue
+                warning = ""
                 if name == "DSH":
                     extra, warning = self.dsh.read()
-                    if warning:
-                        warnings.append(warning)
+                elif name == "Claude Code":
+                    extra, warning = self.claude.read(now)
+                elif name == "Antigravity":
+                    extra, warning = self.antigravity.read(now)
                 elif name == "WorkBuddy":
                     extra = workbuddy_sessions(self.workbuddy_home)
                 else:
                     raise ValueError("无法识别会话来源")
+                if warning:
+                    warnings.append(warning)
                 notices.append(f"{name} {len(extra)} 条")
                 entries.extend(extra)
                 rows.extend(extra)
             except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
                 errors.append(exc)
-                warnings.append(name + " 索引不可用")
+                if name == "Antigravity" and isinstance(exc, FileNotFoundError):
+                    warnings.append("未找到 Antigravity 桌面会话")
+                else:
+                    warnings.append(name + " 索引不可用")
                 if name == "Codex" and self.rpc:
                     self.rpc.update_targets([])
         if "Codex" not in self.sources:
@@ -604,9 +620,12 @@ class Monitor:
         projects, keys = inventory(entries, {}, now)
         if selected is not None:
             rows = [row for row in rows if keys[row["id"]] in selected]
+        targets = {}
         for row in rows:
             key = keys[row["id"]]
             row["project_key"], row["project"] = key, projects[key].label
+            if row["provider"] == "Claude Code":
+                targets[row["id"]] = (row["cwd"], row["source"] == "VS Code", row.get("desktop_id"))
             row.pop("cwd", None)
             row.pop("updated_at", None)
             if row["provider"] != "Codex" and row["status"] == "运行中" and now-row["updated"] > 1800:
@@ -615,6 +634,7 @@ class Monitor:
         self.notice = " · ".join(warnings + notices)
         with self._cache_lock:
             self.projects = projects
+            self._claude_targets = targets
             self._cache, self._labels = tuple(rows), labels
         return rows
 
@@ -638,7 +658,15 @@ class Monitor:
     def open(self, thread_id, *, split=False):
         with self._cache_lock:
             rows, labels = self._cache, self._labels
+            target = self._claude_targets.get(thread_id) if "Claude Code" in self.sources else None
+        if target:
+            open_claude(thread_id.removeprefix("claudecode:"), *target)
+            return "已请求恢复 Claude Code 会话 · " + thread_id[-6:]
         uri = require_known(thread_id, rows)
+        if uri == "antigravity://":
+            if "Antigravity" not in self.sources:
+                raise ValueError("未启用 Antigravity")
+            return open_manager()
         root = uri.removeprefix("codex://threads/")
         is_side = uri.startswith("codex://threads/") and root != thread_id
         details = _side_details(self.home, thread_id, root, labels) if split and is_side else None
@@ -695,7 +723,10 @@ def main():
     mode.add_argument("--summary",action="store_true",help="输出脱敏统计")
     mode.add_argument("--watch",type=float,metavar="SECONDS",help="监听并打印脱敏变更")
     mode.add_argument("--open",metavar="THREAD_ID",help="只允许打开已发现的本地线程")
-    mode.add_argument("--set-sources", nargs="+", choices=PROVIDERS, help="保存要监听的会话来源")
+    source_names = {name.lower().replace(" ", ""): name for name in PROVIDERS}
+    mode.add_argument("--set-sources", nargs="+", choices=PROVIDERS,
+                      type=lambda s: source_names.get(s.lower().replace(" ", ""), s),
+                      help="保存要监听的会话来源")
     mode.add_argument("--probe-approval",action="store_true",help="隔离的 App Server 审批实验")
     mode.add_argument("--check-proxy",action="store_true",help="检查是否存在共享的 App Server")
     mode.add_argument("--tk", action="store_true", help="使用原版 Tk 兼容窗口")

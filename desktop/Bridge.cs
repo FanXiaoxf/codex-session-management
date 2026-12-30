@@ -11,6 +11,11 @@ public class Row
 {
     public string id, project_key, project, title, status, evidence, source, token;
     public string provider = "Codex";
+    public bool OpensManager { get { return provider=="DSH" || provider=="Antigravity"; } }
+    public string Client {
+        get { return provider=="Claude Code" && (source=="桌面版" || source=="VS Code" || source=="终端")
+            ? "Claude " + source : provider; }
+    }
     public long updated;
     public int group;
 }
@@ -43,6 +48,7 @@ public class Packet
     public Alert[] alerts;
     public string[] selected;
     public string[] sources = new[] { "Codex" };
+    public System.Collections.Generic.Dictionary<string,int> source_counts;
     public string warning;
     public int max_days;
     public bool keep_active;
@@ -53,6 +59,7 @@ public sealed class Bridge : IDisposable
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
     private readonly string pythonPath, workspace;
     private readonly bool isolatedCheck;
+    private readonly string demo;
     private readonly Dispatcher dispatcher;
     private readonly Action<Packet> received;
     private readonly object gate = new object();
@@ -61,9 +68,11 @@ public sealed class Bridge : IDisposable
     private bool started;
     private volatile bool disposed, failed;
 
-    public Bridge(string pythonPath, string workspace, Dispatcher dispatcher, Action<Packet> received, bool isolatedCheck=false)
+    public Bridge(string pythonPath, string workspace, Dispatcher dispatcher, Action<Packet> received,
+                  bool isolatedCheck=false, string demo=null)
     {
         this.isolatedCheck=isolatedCheck;
+        this.demo=demo;
         this.pythonPath = pythonPath;
         this.workspace = workspace;
         this.dispatcher = dispatcher;
@@ -92,7 +101,8 @@ public sealed class Bridge : IDisposable
                 {
                     FileName = pythonPath,
                     WorkingDirectory = workspace,
-                    Arguments = isolatedCheck ? "-B -u -X utf8 verify_wpf_manual.py --bridge" : "-B -u -X utf8 pulse_bridge.py",
+                    Arguments = isolatedCheck ? "-B -u -X utf8 verify_wpf_manual.py --bridge" :
+                        "-B -u -X utf8 pulse_bridge.py" + (demo==null?"":" "+demo),
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden,

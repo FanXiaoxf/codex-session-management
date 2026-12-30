@@ -18,7 +18,8 @@ URL = "https://www.python.org/ftp/python/3.12.10/" + PYTHON
 SHA256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 BACKEND = ("pulse.py", "pulse_alerts.py", "pulse_attention.py", "pulse_bridge.py",
            "pulse_display.py", "pulse_notices.py", "pulse_projects.py", "pulse_rpc.py",
-           "pulse_rollout.py", "pulse_sources.py", "approval_probe.py")
+           "pulse_rollout.py", "pulse_sources.py", "pulse_claude.py", "pulse_claude_demo.py", "pulse_antigravity.py",
+           "pulse_antigravity_demo.py", "approval_probe.py")
 VERSION = ElementTree.parse(SOURCE / "Puppy.manifest").find("{*}assemblyIdentity").get("version")
 ARCHIVE = f"Puppy-{VERSION.rsplit('.', 1)[0]}-Windows-x64.zip"
 

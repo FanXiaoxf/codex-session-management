@@ -1,17 +1,21 @@
-Puppy · Codex、DSH 和 WorkBuddy 会话浮窗
+Puppy · Codex、DSH、WorkBuddy、Claude Code 和 Antigravity 会话浮窗
 适用于 Windows 11 x64
 
 首次使用
 1. 在准备使用的客户端中创建会话并发出消息。
 2. 如果收到的是压缩包，请先全部解压，把 Puppy 文件夹放在要长期使用的位置。
 3. 双击 Puppy.exe。无需安装 Python 或使用管理员权限。首次启动会在当前用户目录准备运行文件。
-4. 点「…」→「会话来源」，勾选 Codex、DSH（DeepSeek Harness）或 WorkBuddy，再点「应用」。默认只启用 Codex，可以单选或多选。
+4. 点「…」→「会话来源」，勾选 Codex、DSH（DeepSeek Harness）、WorkBuddy、Claude Code 或 Antigravity，再点「应用」。默认只启用 Codex，可以单选或多选。
+5. 无需登录即可点「…」→「模拟 Claude Code」。在「离线模拟」窗口点击示例会话，状态会在待回复、运行中和已完成之间切换。点「…」→「退出离线模拟」关闭，临时数据随即清空。演示不会向真实客户端发送消息。
 
 常用操作
 • 点「全部项目」选择项目和会话时间。按 Ctrl+F 搜索，按 Ctrl+R 刷新。
 • 点 Codex 或 WorkBuddy 会话可请求打开对应聊天。DSH 只唤起主窗口，需要在其中手动选择会话。
 • 侧边聊天会单独显示状态和提醒。显示标题时，按 Ctrl+F 搜索「侧边聊天」可快速找到它们。
 • 点击侧聊后，Puppy 会打开主会话并尝试在右侧选中该侧聊。请让 Codex 保持在前台。点击已完成的侧聊并发出跳转请求后，面板和已有提醒卡片会收回胶囊。展开面板可查看尚未处理的提醒，新提醒照常弹出。若无法自动选中，可从主会话的「摘要 → 侧边聊天」打开。
+• Antigravity 支持桌面版 Agent Manager。点击条目唤起客户端，在客户端内按 Ctrl+K 搜索会话标题。无需登录即可在 Puppy 的「… → 模拟 Antigravity」里点击示例会话切换状态。
+• Claude Code 汇总桌面版 Code 标签页、VS Code 和终端的本机会话，按 ID 去重。按 Ctrl+F 可搜索「桌面版」「VS Code」或「终端」。若旧会话被隐藏，按 Ctrl+P 将会话时间切到「不限」并应用。
+• 点击桌面版会话会请求 Claude 桌面应用打开原会话。VS Code 会话优先通过扩展打开。终端会话在原项目目录运行 claude --resume 恢复。
 • 按 Esc 收起为胶囊，单击胶囊展开。
 • 鼠标停在空闲胶囊上，小白会趴在胶囊上沿。左右轻抚头顶，或点头顶、左右耳朵、鼻子和左右爪子，看看它的反应。移开鼠标后它会收回去。
 • 新提醒到来时，点蓝信封上的小爱心会飘出两颗心。勿扰时小白会睡觉。在「… → 外观与位置」开启「减少动态效果」可切换为静态表情。
@@ -21,7 +25,10 @@ Puppy · Codex、DSH 和 WorkBuddy 会话浮窗
 • 要停止监听，请在「…」或托盘右键菜单中选择「退出 Puppy」。
 
 本机数据与排查
-• Puppy 只读已启用客户端的本机索引。默认目录为当前用户下的 .codex、.dsh 和 .workbuddy。可分别用 CODEX_HOME、DSH_HOME 和 WORKBUDDY_HOME 指定。
+• Antigravity 默认读取当前用户下的 .gemini\antigravity\conversation_summaries.db。可用 ANTIGRAVITY_HOME 指定该文件所在目录。索引空闲时显示「本轮结束」，请在客户端核实结果。
+• Puppy 只读已启用客户端的本机记录。默认目录为当前用户下的 .codex、.dsh、.workbuddy 和 .claude。可分别用 CODEX_HOME、DSH_HOME、WORKBUDDY_HOME 和 CLAUDE_CONFIG_DIR 指定。
+• Claude Code 只列出本地主会话。桌面索引通常在 Claude 或 Claude-3p 目录内。可用 CLAUDE_DESKTOP_HOME 指定包含 claude-code-sessions 的目录。单独使用 CLAUDE_CONFIG_DIR 时不会自动合并桌面索引。
+• 缺少对话记录时，桌面索引中的累计完成次数无法确认本轮状态。请到 Claude 桌面版核实状态、提问和计划确认。
 • 切换来源后沿用已有筛选。若列表为空，请核对「会话来源」，切换到「全部项目」和「不限」时间，确认客户端已保存未归档的会话。
 • WorkBuddy 的「待确认」需要回到客户端核对。DSH 的「本轮结束」无法区分成功和中断。
 • 基本会话列表不需要 Codex 命令行工具。可选的实时审批连接依赖本机 Codex 命令行和可用的控制接口。

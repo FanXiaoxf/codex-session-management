@@ -15,9 +15,9 @@ uv run --no-project --python 3.12 --with Pillow python -B macos/portable/package
 已安装 Pillow 的 Python 3.12 环境可直接运行 `python3.12 -B macos/portable/package.py --dmg`。脚本用系统 Clang 编译两种架构，签名并验证监听器和应用，再用 `hdiutil` 创建和校验磁盘镜像。
 
 - 本机使用时，在访达中双击 `dist/Puppy.app` 即可启动。
-- 分享时，发送 `dist/Puppy-0.7.0-macOS-Universal.dmg`。对方打开镜像，将 `Puppy.app` 拖入「应用程序」即可安装。
+- 分享时，发送 `dist/Puppy-0.9.0-macOS-Universal.dmg`。对方打开镜像，将 `Puppy.app` 拖入「应用程序」即可安装。
 
-省略 `--dmg` 可生成 `dist/Puppy-0.7.0-macOS-Universal.zip`。
+省略 `--dmg` 可生成 `dist/Puppy-0.9.0-macOS-Universal.zip`。
 
 ## 在 Windows 上构建
 
