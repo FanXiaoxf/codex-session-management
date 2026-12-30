@@ -6,12 +6,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Puppy</title>
 <link rel="stylesheet" href="pulse.css">
+<link rel="stylesheet" href="motion.css">
+<script defer src="motion.js"></script>
 <script defer src="pulse.js"></script>
 </head>
 <body>
 <main id="panel">
   <header>
-    <h1 title="拖动以移动浮窗"><img src="puppy.png" alt="">Puppy</h1>
+    <h1 title="拖动以移动浮窗"><span id="mail" class="art" aria-hidden="true"></span>Puppy</h1>
     <button class="circle" id="search" data-icon="search" title="搜索会话 ⌘F"></button>
     <button id="scope" title="项目和会话时间 ⌘P"><i data-icon="folder"></i><b id="scopeLabel">全部项目</b><i data-icon="down"></i></button>
     <button class="circle" id="fold" data-icon="fold" title="收起为胶囊 Esc"></button>
@@ -64,9 +66,116 @@
   <button id="applySources">应用</button>
 </section>
 <aside id="island" hidden>
-  <div id="counts"></div>
-  <div id="alert" hidden><button id="alertBody"></button><button id="next">下一条</button><button id="dismiss" title="关闭提醒" data-icon="close"></button></div>
+  <div id="shell">
+    <div id="light" aria-hidden="true" hidden></div>
+    <div id="counts"></div>
+    <div id="alert" hidden><button id="alertBody"><b></b><small></small></button><button id="next">下一条</button><button id="dismiss" title="关闭提醒" data-icon="close"></button></div>
+  </div>
+  <button id="puppy" class="art" aria-label="摸摸小白" hidden>
+    <span id="figure"></span>
+    <svg class="feedback" viewBox="0 0 128 128" aria-hidden="true">
+      <defs>
+        <g id="pads" stroke="none" fill="#f1627c">
+          <ellipse cy="3" rx="6.5" ry="4.8" fill="#ffb7ae"/>
+          <circle cx="-6" cy="-4" r="2.3"/><circle cy="-6" r="2.3"/><circle cx="6" cy="-4" r="2.3"/>
+        </g>
+        <path id="love" d="M0 10 C-4 6 -13 1 -12 -5 C-11 -12 -4 -12 0 -6 C5 -13 13 -10 12 -4 Q11 2 0 10 Z"/>
+      </defs>
+      <use class="heart" href="#love" x="16" y="30"/>
+      <use class="heart second" href="#love" x="112" y="32"/>
+      <path class="spark" fill="#ffb434" stroke="none" d="M116 7 Q117 21 128 23 Q117 25 116 39 Q115 25 104 23 Q115 21 116 7Z"/>
+    </svg>
+  </button>
 </aside>
 <div id="toast" role="status" hidden></div>
+
+<!-- The project's 128-unit Pulse-Puppy illustrations, split into moving parts. -->
+<template id="paws">
+  <svg viewBox="0 0 128 128" aria-hidden="true">
+    <g class="head">
+      <path d="M23 54 C24 29 40 18 56 17 Q54 12 61 13 Q68 14 70 18 Q76 10 82 16 L80 20 C96 21 109 39 108 58 Q117 71 109 83 C105 94 89 101 68 102 C44 103 23 99 18 84 Q13 73 23 54 Z"/>
+      <path class="leftEar" d="M31 32 C22 31 11 45 7 57 C4 66 5 79 12 82 Q18 86 25 79 C30 74 30 65 31 61"/>
+      <path class="rightEar" d="M101 34 C110 31 125 53 122 67 C122 77 114 84 108 80 Q101 78 99 64"/>
+      <path class="eyes" d="M44 57 C44 51 51 51 51.6 56 Q52 62 48 62 Q43 62 44 57 Z M76 55 C76 50 83 49 83.6 55 Q84 60 80 60 Q76 60 76 55 Z"/>
+      <path class="happy" fill="none" d="M41 58 Q47 49 53 58 M74 56 Q80 47 86 56"/>
+      <path class="asleep" fill="none" d="M41 56 Q47 62 54 56 M73 54 Q79 60 86 54"/>
+      <path class="nose" d="M57 63 C56 57 69 57 69 62 C70 67 58 70 57 63 Z"/>
+      <path class="tongue" fill="#ff9b9b" stroke-width="3.5" d="M58 74 Q57 87 64 87 Q71 87 69 73 L63 70 Z"/>
+      <path fill="none" stroke-width="3.6" d="M52 72 Q56 78 63 70 Q70 76 74 70"/>
+      <g class="blush"><ellipse cx="39" cy="69" rx="7" ry="4"/><ellipse cx="89" cy="67" rx="7" ry="4"/></g>
+    </g>
+    <g class="leftPaw">
+      <path d="M47 95 C44 85 27 85 22 97 C18 105 23 112 31 113 C39 115 51 111 50 103 Q50 99 47 95 Z"/>
+      <path class="toes" d="M31 112 Q30 108 32 105 M39 112 L39.5 106"/>
+      <use href="#pads" x="35" y="101"/>
+    </g>
+    <g class="rightPaw">
+      <path d="M82 93 Q87 86 96 89 C104 91 109 101 105 108 C101 117 82 114 79 105 Q77 100 82 93 Z"/>
+      <path class="toes" d="M90 112 Q88 108 89 105 M98 112 Q99 108 97 105"/>
+      <use href="#pads" x="93" y="101"/>
+    </g>
+    <path class="sleep" fill="none" stroke="#998bde" stroke-width="5" d="M103 28 H114 L103 40 H114 M120 6 H136 L120 23 H136"/>
+    <g class="lens">
+      <path d="M100 73 L115 92"/><circle cx="84" cy="56" r="23" fill="#cbe7fb"/>
+      <ellipse cx="81" cy="55" rx="5" ry="6" fill="#191919"/>
+      <path d="M71 48 Q74 42 81 41" fill="none" stroke="white"/>
+      <path d="M102 89 C96 78 110 70 118 80 C126 90 112 99 102 89 Z"/>
+      <path fill="none" stroke="#509eea" stroke-width="5" d="M112 8 Q112 -2 122 -2 C133 -2 134 9 127 13 Q122 16 122 21 M122 31 V31.2"/>
+    </g>
+  </svg>
+</template>
+<template id="letter">
+  <svg viewBox="0 0 128 128" aria-hidden="true">
+    <g class="head">
+      <path d="M25 30 Q30 15 49 13 C59 5 90 11 100 31 Q113 43 107 65 C102 91 35 93 25 71 Q13 62 25 30 Z"/>
+      <path class="leftEar" d="M35 27 C26 22 9 37 6 52 C3 64 10 73 19 71 Q29 71 30 55"/>
+      <path class="rightEar" d="M94 24 C100 20 119 32 121 47 C125 61 117 68 111 68 Q98 68 98 52"/>
+      <path class="eyes" d="M43 45 C43 39 50 39 50 45 C50 51 42 51 43 45 Z M77 42 C78 37 84 38 84 42 C84 48 76 48 77 42 Z"/>
+      <path class="happy" fill="none" d="M41 46 Q47 37 53 46 M74 44 Q80 35 86 44"/>
+      <path class="nose" d="M58 51 C58 46 70 45 70 50 C70 55 58 57 58 51 Z"/>
+      <path class="tongue" fill="#ff9b9b" stroke-width="3" d="M59 60 Q60 72 65 71 Q71 70 69 59 L64 57 Z"/>
+      <path fill="none" stroke-width="3.6" d="M53 59 Q57 64 64 57 Q68 62 75 57"/>
+      <g class="blush"><ellipse cx="39" cy="56" rx="7" ry="4"/><ellipse cx="89" cy="54" rx="7" ry="4"/></g>
+    </g>
+    <g class="envelope">
+      <path fill="#93cbff" d="M18 82 Q18 74 26 74 Q62 73 100 74 Q109 74 109 82 L110 109 Q110 117 101 117 Q70 119 26 117 Q18 117 18 109 Z"/>
+      <svg class="pocket" width="128" height="107">
+        <g class="slip">
+          <rect x="40" y="67" width="48" height="42" rx="6" stroke-width="3.5"/>
+          <path class="heart" d="M64 94 C61 91 51 85 51 79 C51 71 60 70 64 76 C68 69 77 71 77 79 C77 85 68 91 64 94 Z"/>
+        </g>
+      </svg>
+      <path fill="#93cbff" stroke-width="3.4" d="M18 79 L58 99 Q64 102 69 98 L109 78 L110 109 Q110 117 101 117 Q70 119 26 117 Q18 117 18 109 Z M21 114 Q35 101 50 95 M78 94 L107 114"/>
+      <g class="leftPaw">
+        <path d="M28 68 C31 61 47 63 47 73 Q47 86 35 85 C23 85 20 76 28 68 Z"/>
+        <use href="#pads" x="36" y="74"/>
+      </g>
+      <g class="rightPaw">
+        <path d="M82 72 C84 60 101 60 105 70 Q109 82 96 84 C86 86 79 80 82 72 Z"/>
+        <use href="#pads" x="94" y="74"/>
+      </g>
+    </g>
+    <path class="rays" fill="none" stroke="#509eea" stroke-width="6" d="M102 16 L107 4 M112 23 L125 15"/>
+    <circle class="dot" cx="112" cy="13" r="13" stroke="white" fill="#0875ee"/>
+  </svg>
+</template>
+<template id="friends">
+  <svg viewBox="0 0 128 128" aria-hidden="true">
+    <g class="gold">
+      <path fill="#ffcf80" d="M15 77 Q15 53 41 51 Q57 41 78 57 Q102 75 92 99 Q84 119 50 119 C26 119 11 104 15 77 Z"/>
+      <path fill="#edac51" d="M29 59 C23 56 6 74 5 86 Q3 104 14 105 Q24 105 23 92 M75 58 C91 61 111 80 105 93 Q98 106 86 96 L83 89"/>
+      <path class="eyes" d="M33 85 C33 79 40 79 40 85 C40 90 33 91 33 85 Z M61 89 C61 82 69 82 69 89 C69 94 61 94 61 89 Z M43 92 C43 87 54 89 54 93 Q53 97 47 96 Q43 95 43 92 Z"/>
+      <path fill="none" stroke-width="3.3" d="M39 99 Q42 104 48 100 Q52 105 57 101"/>
+    </g>
+    <g class="friend">
+      <path d="M41 37 C42 26 48 18 59 15 Q61 7 69 11 C80 6 102 11 108 33 C117 56 109 72 83 73 C66 78 43 71 40 57 Q36 45 41 37 Z"/>
+      <path d="M50 23 C43 20 23 39 25 53 C26 64 40 66 44 53 L46 47 M99 18 Q110 13 121 36 C128 52 116 66 107 55 Q103 50 103 44"/>
+      <path class="eyes" d="M59 41 C59 36 66 36 66 41 C66 47 59 47 59 41 Z M85 38 C85 32 92 32 92 38 C92 43 85 44 85 38 Z M70 47 C68 42 79 40 80 45 Q81 49 75 50 Q71 50 70 47 Z"/>
+      <path fill="none" stroke-width="3.2" d="M67 55 Q72 58 76 53 Q81 57 85 52"/>
+      <path d="M88 69 C94 65 106 67 106 75 C107 85 95 89 88 84 Q80 79 88 69 Z"/>
+    </g>
+    <path class="heart" d="M16 38 C12 32 0 28 3 19 Q7 10 15 18 C21 6 33 15 27 25 Z"/>
+  </svg>
+</template>
 </body>
 </html>

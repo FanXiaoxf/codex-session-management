@@ -11,19 +11,45 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-@interface PuppyPanel : NSPanel
+// The compact WebKit surface has a transparent strip above the controls.
+// Keep the top of the controls anchored when changing window shapes.
+static const double perchHeight = 76;
+
+@interface PuppyPanel : NSPanel {
+    double lastMovement;
+}
+@property BOOL compact;
 @end
 
 @implementation PuppyPanel
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (BOOL)canBecomeMainWindow { return NO; }
+
+// Keep hover working while the editor retains keyboard focus. The tracking
+// area and the window can both receive the same move.
+- (void)mouseMoved:(NSEvent *)event {
+    if (event.timestamp == lastMovement) return;
+    lastMovement = event.timestamp;
+    NSPoint p = event.locationInWindow;
+    double y = self.frame.size.height - p.y;
+    NSString *script = [NSString stringWithFormat:@"trackPointer(%.1f,%.1f)",p.x,y];
+    [(WKWebView *)self.contentView evaluateJavaScript:script completionHandler:nil];
+}
+- (void)mouseEntered:(NSEvent *)event {
+    [self mouseMoved:event];
+}
+- (void)mouseExited:(NSEvent *)event {
+    [(WKWebView *)self.contentView evaluateJavaScript:@"trackPointer(-1,-1)" completionHandler:nil];
+}
 - (void)sendEvent:(NSEvent *)event {
+    if (event.type == NSEventTypeMouseMoved) [self mouseMoved:event];
     if (event.type == NSEventTypeLeftMouseDown) {
         NSPoint p = event.locationInWindow;
         NSSize s = self.frame.size;
         // Leave the project picker, controls and capsule counts clickable.
-        if ((s.width > 400 && p.y > s.height - 64 && p.x < 126) ||
-            (s.width <= 400 && p.x < 30 && p.y > s.height - 46)) {
+        double y = s.height - p.y - (self.compact ? perchHeight : 0);
+        if ((!self.compact && y < 64 && p.x < 126) ||
+            (self.compact && p.x < 30 && y >= 0 && y < 48)) {
             [self performWindowDragWithEvent:event];
             return;
         }
@@ -32,10 +58,42 @@
 }
 @end
 
-@interface PuppyView : WKWebView
+@interface PuppyView : WKWebView {
+    CALayer *shellMask;
+    CALayer *puppyMask;
+}
+@property BOOL compact;
+@property BOOL puppyVisible;
 @end
 @implementation PuppyView
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+
+// Transparent pixels in a composited WKWebView can still intercept clicks.
+// Give WindowServer the shape of the controls and the visible artwork.
+- (void)layout {
+    [super layout];
+    if (!self.layer) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    if (!shellMask) {
+        shellMask = [CALayer layer];
+        puppyMask = [CALayer layer];
+        shellMask.backgroundColor = puppyMask.backgroundColor = NSColor.blackColor.CGColor;
+        puppyMask.cornerRadius = 24;
+        CALayer *mask = [CALayer layer];
+        [mask addSublayer:shellMask];
+        [mask addSublayer:puppyMask];
+        self.layer.mask = mask;
+    }
+    NSRect bounds = self.bounds;
+    self.layer.mask.frame = bounds;
+    double inset = self.compact ? perchHeight : 0;
+    shellMask.frame = (NSRect){{0,inset},{bounds.size.width,bounds.size.height-inset}};
+    shellMask.cornerRadius = self.compact ? 24 : 22;
+    puppyMask.hidden = !self.compact || !self.puppyVisible;
+    puppyMask.frame = (NSRect){{bounds.size.width/2-54,0},{108,perchHeight+24}};
+    [CATransaction commit];
+}
 @end
 
 @interface PuppyController : NSObject <NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate> {
@@ -45,6 +103,8 @@
     NSTask *monitor;
     NSFileHandle *input;
     dispatch_queue_t writer;
+    NSPoint anchor, lastOrigin;
+    NSUInteger transitions;
 }
 @end
 
@@ -53,14 +113,26 @@ static NSString *resource(NSString *path) {
 }
 
 @implementation PuppyController
-- (void)layout:(NSString *)mode reset:(BOOL)reset {
+- (void)layout:(NSString *)mode reset:(BOOL)reset animate:(BOOL)animate {
     NSRect r = panel.frame;
     NSScreen *screen = reset ? NSScreen.mainScreen : (panel.screen ?: NSScreen.mainScreen);
     NSRect bounds = screen.visibleFrame;
-    double right = reset ? bounds.origin.x + bounds.size.width - 22 : r.origin.x + r.size.width;
-    double top = reset ? bounds.origin.y + bounds.size.height - 22 : r.origin.y + r.size.height;
+    // Use the last user placement even when a previous resize is mid-flight
+    // or the larger shape was temporarily clamped to the display.
+    if (reset) {
+        anchor = (NSPoint){bounds.origin.x + bounds.size.width - 22, bounds.origin.y + bounds.size.height - 22};
+    } else if (!transitions && (r.origin.x != lastOrigin.x || r.origin.y != lastOrigin.y)) {
+        anchor = (NSPoint){r.origin.x + r.size.width, r.origin.y + r.size.height - (panel.compact ? perchHeight : 0)};
+    }
+    double right = anchor.x, top = anchor.y;
     BOOL small = [mode isEqualToString:@"mini"], card = [mode isEqualToString:@"card"];
+    view.compact = panel.compact = small || card;
+    view.needsLayout = YES;
     r.size = small ? (NSSize){236,48} : card ? (NSSize){350,136} : (NSSize){432,600};
+    if (panel.compact) {
+        r.size.height += perchHeight;
+        top += perchHeight;
+    }
     if (r.size.height > bounds.size.height) r.size.height = bounds.size.height;
     if (right > bounds.origin.x + bounds.size.width) right = bounds.origin.x + bounds.size.width;
     if (top > bounds.origin.y + bounds.size.height) top = bounds.origin.y + bounds.size.height;
@@ -68,9 +140,19 @@ static NSString *resource(NSString *path) {
     r.origin.y = top - r.size.height;
     if (r.origin.x < bounds.origin.x) r.origin.x = bounds.origin.x;
     if (r.origin.y < bounds.origin.y) r.origin.y = bounds.origin.y;
-    [panel setFrame:r display:YES];
-    view.layer.cornerRadius = small ? 24 : 22;
-    view.layer.masksToBounds = YES;
+    lastOrigin = r.origin;
+    if (animate && panel.isVisible) {
+        transitions++;
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+            context.duration = 0.3;
+            context.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.2 :0.86 :0.31 :1.12];
+            [[self->panel animator] setFrame:r display:YES];
+        } completionHandler:^{
+            self->transitions--;
+        }];
+    } else {
+        [panel setFrame:r display:YES];
+    }
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
@@ -79,6 +161,7 @@ static NSString *resource(NSString *path) {
         styleMask:NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
     panel.title = @"Puppy";
     panel.floatingPanel = YES;
+    panel.acceptsMouseMovedEvents = YES;
     panel.level = NSFloatingWindowLevel;
     panel.hidesOnDeactivate = NO;
     panel.releasedWhenClosed = NO;
@@ -93,10 +176,21 @@ static NSString *resource(NSString *path) {
     view.navigationDelegate = self;
     view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     view.wantsLayer = YES;
+    view.underPageBackgroundColor = NSColor.clearColor;
+    // On macOS the page backing is opaque even with a clear under-page color.
+    if ([view respondsToSelector:NSSelectorFromString(@"_setDrawsBackground:")])
+        [view setValue:@NO forKey:@"drawsBackground"];
+    [view addTrackingArea:[[NSTrackingArea alloc] initWithRect:(NSRect){{0,0},{0,0}}
+        options:NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved
+        owner:panel userInfo:nil]];
     panel.contentView = view;
-    [self layout:@"panel" reset:YES];
+    [self layout:@"panel" reset:YES animate:NO];
     [panel setFrameAutosaveName:@"PulsePortable"];
-    [self layout:@"panel" reset:NO];
+    // Non-resizable panels otherwise restore only their top-left corner.
+    [panel setFrameUsingName:@"PulsePortable" force:YES];
+    // Older saved frames had no space above the capsule or the card.
+    panel.compact = panel.frame.size.height == 48 + perchHeight || panel.frame.size.height == 136 + perchHeight;
+    [self layout:@"panel" reset:NO animate:NO];
 
     status = [NSStatusBar.systemStatusBar statusItemWithLength:26];
     NSImage *dog = [[NSImage alloc] initWithContentsOfFile:resource(@"ui/puppy.png")];
@@ -123,8 +217,11 @@ static NSString *resource(NSString *path) {
     [view evaluateJavaScript:@"setFolded(true)" completionHandler:nil];
     [panel orderFrontRegardless];
 }
-- (void)hide:(id)sender { [panel orderOut:nil]; }
-- (void)reset:(id)sender { [self layout:@"panel" reset:YES]; [self expand:sender]; }
+- (void)hide:(id)sender {
+    [view evaluateJavaScript:@"trackPointer(-1,-1)" completionHandler:nil];
+    [panel orderOut:nil];
+}
+- (void)reset:(id)sender { [self layout:@"panel" reset:YES animate:NO]; [self expand:sender]; }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
     [self expand:nil];
     return YES;
@@ -212,8 +309,13 @@ static NSString *resource(NSString *path) {
         [self connect];
     } else if ([op isEqualToString:@"prefs"] && value.length < 65536) {
         [NSUserDefaults.standardUserDefaults setObject:value forKey:@"displayOptions"];
-    } else if ([op isEqualToString:@"layout"]) [self layout:value reset:NO];
-    else if ([op isEqualToString:@"tooltip"]) status.button.toolTip = value;
+    } else if ([op isEqualToString:@"layout"]) {
+        NSNumber *animate = body[@"animate"];
+        [self layout:value reset:NO animate:animate.boolValue];
+    } else if ([op isEqualToString:@"puppy"]) {
+        view.puppyVisible = value.length > 0;
+        view.needsLayout = YES;
+    } else if ([op isEqualToString:@"tooltip"]) status.button.toolTip = value;
     else if ([op isEqualToString:@"hide"]) [self hide:nil];
     else if ([op isEqualToString:@"exit"]) [NSApplication.sharedApplication terminate:nil];
     else if ([op isEqualToString:@"refresh"] && !input) [self connect];

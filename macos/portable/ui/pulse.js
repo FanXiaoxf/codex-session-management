@@ -61,7 +61,12 @@ function toast(message) {
 }
 function applyLook() {
   document.documentElement.classList.toggle("dark",prefs.theme==="dark" || (prefs.theme==="system" && systemDark.matches));
-  document.body.classList.toggle("reduce",prefs.reduce);
+  document.body.classList.toggle("reduce",reducedMotion());
+  document.body.classList.toggle("quiet",prefs.quiet);
+  if (reducedMotion() || prefs.quiet) delete mail.dataset.mail;
+  if (reducedMotion()) {
+    for (const node of document.querySelectorAll(".entering")) node.classList.remove("entering");
+  }
   $("theme").value=prefs.theme;
   $("quiet").checked=prefs.quiet;
   $("reduce").checked=prefs.reduce;
@@ -71,9 +76,11 @@ function applyLook() {
   $("private").setAttribute("aria-label",$("private").title);
 }
 systemDark.addEventListener("change",applyLook);
+motionPreference.addEventListener("change",applyLook);
 function receive64(encoded) {
   const raw = Uint8Array.from(atob(encoded), c=>c.charCodeAt(0));
   const data = JSON.parse(new TextDecoder().decode(raw));
+  let selectedAlert = currentAlert;
   if (data.type==="prefs") {
     for (const k of Object.keys(prefs)) if (typeof prefs[k]===typeof data[k]) prefs[k]=data[k];
     if (!Array.isArray(prefs.pins)) prefs.pins=[];
@@ -83,6 +90,10 @@ function receive64(encoded) {
     toast(data.text);
     return;
   } else if (data.type==="snapshot") {
+    const previous = new Set(state.alerts.map(a => a.token));
+    const incoming = data.alerts.some(a => !previous.has(a.token));
+    if (!loaded || (incoming && !data.error)) playMail(loaded);
+    if (incoming) selectedAlert = data.alerts[0].token;
     state=data;
     loaded=true;
     if (pending && pending.ticket===data.ticket) {
@@ -92,7 +103,7 @@ function receive64(encoded) {
       if (page==="sources") updateSources();
     }
   }
-  render();
+  render(selectedAlert);
 }
 function disconnected() {
   state.error="监听已断开，点刷新重新连接";
@@ -137,9 +148,16 @@ function rowView(r,pinned) {
   },pinned?"pin active":"pin","pin"));
   return row;
 }
-function empty(target,text) {
+function empty(target,text,pose="") {
   const block=el("div","empty");
-  block.append(icon("wave"),el("span","",text));
+  if (pose) {
+    const picture = el("div","art");
+    picture.dataset.pose = pose;
+    if (!reducedMotion() && !prefs.quiet) picture.classList.add("entering");
+    picture.append(artwork(pose === "friends" ? "friends" : "paws"));
+    block.append(picture);
+  } else block.append(icon("wave"));
+  block.append(el("span","",text));
   target.append(block);
 }
 function renderList() {
@@ -154,6 +172,20 @@ function renderList() {
   const pins=new Map(prefs.pins.map((id,i)=>[id,i]));
   for (const row of rows) if (!tab || row.group===tab)
     groups.get(pins.has(row.id)?-1:row.group).push(row);
+  if (![...groups.values()].some(group => group.length)) {
+    const pendingOnly = tab === 1 && !search;
+    let text = "暂无匹配的会话";
+    if (!loaded && !state.error) text = "正在读取本机会话";
+    else if (pendingOnly) text = "暂无待处理事项";
+    else if (!state.projects.length && !search) text = "暂无会话，可在「…」中选择会话来源";
+    let pose = "";
+    if (loaded && !state.error) pose = search ? "search" : pendingOnly ? "friends" : "";
+    const current = list.querySelector(".empty");
+    if (current && current.textContent === text && (current.querySelector(".art")?.dataset.pose || "") === pose) return;
+    list.replaceChildren();
+    empty(list,text,pose);
+    return;
+  }
   groups.get(-1).sort((a,b)=>pins.get(a.id)-pins.get(b.id));
   list.replaceChildren();
   for (const [group,items] of groups) {
@@ -162,43 +194,72 @@ function renderList() {
     for (const row of items) box.append(rowView(row,group===-1));
     list.append(box);
   }
-  if (!list.childElementCount) empty(list,!loaded&&!state.error?"正在读取本机会话":
-    !state.projects.length && !search?"暂无会话，可在「…」中选择会话来源":tab===1&&!search?"暂无待处理事项":"暂无匹配的会话");
   list.scrollTop=scroll;
 }
-function renderIsland(alerts) {
+function setupCounts() {
   const handle=el("i","handle");
   handle.title="拖动胶囊";
   handle.append(icon("grip"));
   $("counts").replaceChildren(handle);
   for (const [n,glyph] of [[1,"bell"],[2,"wave"],[3,"done"],[0,"down"]]) {
     const b=button(labels[n],()=>{tab=n; setFolded(false);},"",glyph);
-    if (n) b.append(state.error?"–":String(count(state.rows,n)));
+    if (n) b.append(el("span"));
     $("counts").append(b);
   }
-  $("alert").hidden=!alerts.length;
-  if (alerts.length) {
-    const alert=alerts.find(a=>a.token===currentAlert)||alerts[0];
-    currentAlert=alert.token;
-    const row=state.rows.find(r=>r.token===alert.token);
-    $("alertBody").replaceChildren(el("b","",row.status+" · "+title(row)),
-        el("small","",prefs.privacy?row.provider:row.provider+" · "+row.project));
-    $("alertBody").onclick=()=>act("open",alert);
-    $("dismiss").onclick=()=>act("dismiss",alert);
-    $("next").hidden=alerts.length<2;
-    $("next").onclick=()=>{currentAlert=alerts[(alerts.indexOf(alert)+1)%alerts.length].token; renderIsland(alerts);};
-  } else currentAlert=null;
 }
-function render() {
+function renderIsland(alerts, selected) {
+  $("counts").querySelectorAll("span").forEach((label,index) => {
+    const value = state.error ? "–" : String(count(state.rows,index+1));
+    if (label.textContent === value) return;
+    label.textContent = value;
+    label.parentNode.classList.toggle("busy",index === 1 && Number(value) > 0);
+    animateIn(label);
+  });
+  const alert = alerts.find(a => a.token === selected) || alerts[0];
+  const fresh = !!alert && currentAlert !== alert.token;
+  currentAlert = alert?.token;
+  $("alert").hidden = $("light").hidden = !alert;
+  syncPuppy(fresh);
+  if (!alert) return;
+  const row = state.rows.find(r => r.token === alert.token);
+  const body = $("alertBody");
+  body.firstElementChild.textContent = row.status+" · "+title(row);
+  body.lastElementChild.textContent = prefs.privacy ? row.provider : row.provider+" · "+row.project;
+  body.onclick = () => act("open",alert);
+  $("dismiss").onclick = () => act("dismiss",alert);
+  $("next").hidden = alerts.length < 2;
+  $("next").onclick = () => renderIsland(alerts, alerts[(alerts.indexOf(alert)+1)%alerts.length].token);
+  if (fresh) {
+    const tone = {"待回复":"purple","本轮结束":"green","失败":"red","已中断":"red"};
+    $("light").className = tone[row.status] || "orange";
+    animateIn($("light"));
+    animateIn($("alert"));
+  }
+}
+function render(selectedAlert=currentAlert) {
   const alerts=prefs.quiet||state.error?[]:state.alerts.filter(a=>state.rows.some(r=>r.token===a.token));
   const mode=prefs.folded?(alerts.length?"card":"mini"):"panel";
-  if (layout!==mode) { layout=mode; send("layout",{value:mode}); }
-  document.body.classList.toggle("compact",prefs.folded);
+  const changed = layout !== mode;
+  if (changed) {
+    send("layout",{value:mode, animate:loaded && !reducedMotion()});
+    layout = mode;
+    overMail = false;
+    if (!prefs.folded) {
+      currentAlert = null;
+      syncPuppy();
+    }
+  }
+  if (prefs.folded || page !== "panel") {
+    delete mail.dataset.mail;
+    $("panel").classList.remove("entering");
+    overMail = false;
+  }
   for (const id of ["panel","picker","menu","sources","island"]) $(id).hidden=(prefs.folded?"island":page)!==id;
+  if (changed && loaded) animateIn(prefs.folded ? $("shell") : $("panel"));
   const tip=state.error||"Puppy · 待处理 "+count(state.rows,1)+" · 运行中 "+count(state.rows,2);
   if (tip!==lastTip) { send("tooltip",{value:tip}); lastTip=tip; }
+  if (prefs.folded) {renderIsland(alerts,selectedAlert); return;}
   const key=JSON.stringify([state.rows,state.projects.length,state.selected,state.error,state.max_days,tab,search,prefs.privacy,prefs.pins,loaded,Math.floor(Date.now()/60000)]);
-  if (prefs.folded) {renderIsland(alerts); return;}
   if (key!==lastRender) {lastRender=key; renderList();}
   $("scopeLabel").textContent=(state.selected?"已选 "+state.selected.length+" 项":"全部项目")+(state.max_days?" · "+state.max_days+" 天":"");
   $("chooseSources").disabled=!loaded||!!pending;
@@ -330,4 +391,5 @@ document.addEventListener("keydown",event=>{
   const action={f:startSearch,p:pick,r:()=>send("refresh"),i:()=>{show("panel");privacy();},q:()=>send("exit")}[event.key.toLowerCase()];
   if (action) { event.preventDefault(); action(); }
 });
+setupCounts();
 applyLook(); render(); send("ready");

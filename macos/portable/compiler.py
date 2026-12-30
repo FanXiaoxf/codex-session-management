@@ -31,17 +31,20 @@ def stubs(folder):
     # Link only the public classes referenced directly by Puppy. The actual
     # implementations come from the frameworks installed on the recipient's Mac.
     classes = {
-        "AppKit": "NSApplication NSColor NSImage NSMenu NSPanel NSScreen NSStatusBar",
-        "Foundation": "NSArray NSBundle NSDictionary NSJSONSerialization NSPipe NSProcessInfo "
+        "AppKit": "NSAnimationContext NSApplication NSColor NSImage NSMenu NSPanel NSScreen NSStatusBar NSTrackingArea",
+        "QuartzCore": "CALayer CAMediaTimingFunction CATransaction",
+        "Foundation": "NSArray NSBundle NSDictionary NSJSONSerialization NSNumber NSPipe NSProcessInfo "
                       "NSString NSTask NSURL NSUserDefaults",
         "WebKit": "WKWebView WKWebViewConfiguration",
-        "CoreFoundation": "",
+        "CoreFoundation": "NSConstantArray",
         "objc": "NSObject",
     }
     functions = {
-        "CoreFoundation": "___CFConstantStringClassReference",
+        "CoreFoundation": "___CFConstantStringClassReference ___kCFBooleanFalse",
+        "Foundation": "_NSSelectorFromString",
         "objc": "__objc_empty_cache _objc_alloc _objc_autoreleasePoolPop _objc_autoreleasePoolPush "
                 "_objc_msgSend _objc_msgSend_stret _objc_msgSendSuper2 _objc_release _objc_retain "
+                "_objc_opt_class _objc_opt_isKindOfClass _objc_opt_new _objc_opt_respondsToSelector "
                 "_objc_retainAutoreleasedReturnValue _objc_storeStrong _objc_unsafeClaimAutoreleasedReturnValue",
     }
     for lib, names in classes.items():
