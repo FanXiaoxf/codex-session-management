@@ -2,6 +2,10 @@
 
 通用版支持 macOS 13 及以上的 Apple 芯片和 Intel 机型。DMG 和 ZIP 均包含 `Puppy.app`、内置的 Python 运行环境和[使用说明](使用说明.txt)。应用使用临时签名，未经 Apple 公证。
 
+## 通过 GitHub Actions 构建
+
+在 Actions 中手动运行 [Build macOS bundles](../../.github/workflows/macos.yml)。工作流从同一个临时签名的应用生成 DMG 和 ZIP，挂载镜像检查签名和内置 Python，然后将两个文件保存到 `puppy-macos` 构建产物中，保留 5 天。
+
 ## 在 Mac 上构建 DMG
 
 需要 Xcode 命令行工具、Python 3.12 和 uv。在项目根目录运行以下命令，首次构建时用 uv 准备两种架构的独立解释器。
