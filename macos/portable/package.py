@@ -51,7 +51,7 @@ def assemble(temp):
     ui.mkdir()
     for name in BACKEND:
         shutil.copyfile(ROOT / name, backend / name)
-    for name in ("index.html", "pulse.css", "pulse.js"):
+    for name in ("index.html", "pulse.css", "pulse.js", "motion.css", "motion.js"):
         shutil.copyfile(HERE / "ui" / name, ui / name)
     with Image.open(ICONS) as icon:
         icon.save(resources / "Puppy.icns", format="ICNS")

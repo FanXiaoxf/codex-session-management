@@ -1,0 +1,154 @@
+/* Keep the artwork at 128 user units, independent of display scale. */
+.art svg {width:100%; height:100%; overflow:visible; fill:white; stroke:#191919; stroke-width:4.2}
+.art svg * {transform-box:fill-box; transform-origin:center}
+.art .eyes,.art .nose {fill:#191919; stroke:none}
+.art .blush {fill:#ffb7ae; stroke:none}
+.art .heart {fill:#f1627c; stroke:none}
+.art .happy,.art .sleep,.art .asleep,.art .lens,.art .dot,.art .rays,
+.art .feedback use,.art .spark,.art .leftPaw use,.art .rightPaw use {display:none}
+.art .toes {stroke-width:2.9; fill:none}
+.art .leftEar {transform-origin:90% 10%; --turn:31deg}
+.art .rightEar {transform-origin:10% 10%; --turn:-31deg}
+.art .leftPaw {--lift:-9px; --turn:20deg}
+.art .rightPaw {--lift:9px; --turn:-20deg}
+.art .pocket {overflow:hidden}
+
+/* Recreate a greeting on each entry, leaving the draggable header still. */
+#mail {width:35px; height:35px; display:block; flex:none}
+#mail .blush,#mail .slip,#mail .tongue {opacity:0}
+#mail[data-mail] .slip {animation:mailLift .96s ease-in-out}
+#mail[data-mail="hello"] .rays,#mail[data-mail="alert"] .dot {
+  display:block; animation:pop .85s .1s both
+}
+#mail[data-mail="alert"] .heart {fill:#0875ee}
+#mail[data-mail="alert"] .slip {animation-duration:1.28s}
+@keyframes mailLift {
+  0%,100% {transform:translateY(26px); opacity:0}
+  12%,88% {opacity:1}
+  32%,65% {transform:translateY(-4px); opacity:1}
+}
+@keyframes pop {
+  0%,100% {opacity:0; transform:scale(.3)}
+  25% {opacity:1; transform:scale(1.2)}
+  48%,75% {opacity:1; transform:scale(1)}
+}
+
+/* The paws straddle the edge. Only painted parts intercept the counts. */
+#puppy {
+  --size:76px; position:absolute; left:50%; transform:translateX(-50%);
+  bottom:calc(100% - 14px); width:var(--size); height:var(--size);
+  pointer-events:none; transition:opacity .14s; border-radius:50%;
+}
+#figure,.feedback {position:absolute; inset:0}
+#figure svg > g {pointer-events:visiblePainted; cursor:pointer}
+#puppy.leaving {opacity:0}
+[data-pose="peek"] .entering .head {animation:peek .45s .19s cubic-bezier(.2,.75,.3,1.22) backwards}
+[data-pose="peek"] .entering :is(.leftPaw,.rightPaw) {animation:arrive .19s backwards}
+[data-pose="peek"] .entering .rightPaw {animation-delay:.11s}
+#figure.entering .eyes {animation:blink .155s .88s}
+#figure.entering .leftEar,#figure.entering .rightEar {animation:flick .43s .52s}
+@keyframes peek {
+  from {transform:translateY(86px); opacity:0; clip-path:inset(-28px -32px 84px)}
+  to {transform:none; opacity:1; clip-path:inset(-28px -32px -2px)}
+}
+@keyframes arrive {from {opacity:0; transform:translateY(9px)}}
+@keyframes blink {50% {transform:scaleY(.09)}}
+@keyframes flick {
+  32% {transform:rotate(var(--turn))}
+  64% {transform:rotate(calc(var(--turn) * -.36))}
+  82% {transform:rotate(calc(var(--turn) * .3))}
+}
+
+#puppy[data-pose="letter"] {--size:84px}
+[data-pose="letter"] #figure.entering {animation:arrive .22s backwards}
+[data-pose="letter"] .entering .envelope {animation:deliver .75s ease-in-out}
+[data-pose="letter"] .entering .slip {animation:unfold .31s .56s backwards}
+[data-pose="letter"] .rays {display:block}
+[data-pose="letter"] .entering .rays {animation:arrive .16s .28s backwards}
+[data-pose="letter"] .tongue {opacity:0}
+@keyframes deliver {48%,75% {transform:translateY(-8px) rotate(-5deg)}}
+@keyframes unfold {from {opacity:0; transform:translateY(30px)}}
+#puppy[data-pose="sleep"] {--size:68px}
+[data-pose="sleep"] .head {transform:rotate(-7deg) translateY(6px)}
+[data-pose="sleep"] .entering .head {animation:nod .75s}
+[data-pose="sleep"] .eyes,[data-pose="sleep"] .tongue {display:none}
+[data-pose="sleep"] .asleep,[data-pose="sleep"] .sleep {display:block}
+[data-pose="sleep"] .entering .sleep {animation:arrive .58s .6s backwards}
+@keyframes nod {from {transform:none}}
+
+/* Reactions have independent timing, even during the entrance. */
+#puppy:is([data-touch="head"],[data-touch="envelope"]) :is(.eyes,.asleep) {display:none}
+#puppy:is([data-touch="head"],[data-touch="envelope"]) .happy {display:block}
+#puppy:is([data-touch="nose"],[data-touch="envelope"]) .rays {display:none}
+#puppy[data-touch="head"] .blush {transform:scale(1.16,1.45)}
+#puppy[data-touch="head"] .head {animation:nuzzle .85s}
+#puppy[data-touch="envelope"] .slip {animation:nuzzle .85s}
+#puppy[data-touch="head"] .feedback .heart:first-of-type,
+#puppy[data-touch="envelope"] .feedback .heart {display:block; animation:love .85s both}
+.feedback .second {--drift:14px}
+@keyframes nuzzle {
+  30% {transform:translateY(-5px) rotate(-6deg)}
+  65% {transform:translateY(-2px) rotate(5deg)}
+}
+@keyframes love {
+  0% {transform:scale(.1); opacity:0}
+  35% {transform:translateY(-9px) scale(1.08); opacity:1}
+  100% {transform:translate(var(--drift,-12px),-27px) scale(.4); opacity:0}
+}
+#puppy[data-touch="nose"] .tongue {display:block; opacity:1; transform-origin:top; transform:scaleY(1.35); animation:lick .75s both}
+#puppy[data-touch="nose"] .nose {transform:scale(1.35); animation:boop .75s both}
+#puppy[data-touch="nose"] .spark {display:block; animation:pop .75s both}
+@keyframes lick {0%,100% {transform:scaleY(.5)} 40% {transform:scaleY(1.48)}}
+@keyframes boop {0%,100% {transform:none} 36% {transform:scale(1.48)}}
+#puppy[data-touch="leftEar"] .leftEar,#puppy[data-touch="rightEar"] .rightEar {
+  transform:rotate(var(--turn)); animation:earTap .8s both
+}
+#puppy[data-touch="leftEar"] .head {--lean:-8deg; animation:lean .8s}
+#puppy[data-touch="rightEar"] .head {--lean:8deg; animation:lean .8s}
+@keyframes lean {35% {transform:rotate(var(--lean))}}
+@keyframes earTap {
+  0%,100% {transform:none}
+  25%,67% {transform:rotate(var(--turn))}
+  47% {transform:rotate(calc(var(--turn) * -.25))}
+}
+#puppy[data-touch="leftPaw"] .leftPaw,#puppy[data-touch="rightPaw"] .rightPaw {
+  transform:translate(var(--lift),-19px); animation:wavePaw .85s both
+}
+#puppy[data-touch="leftPaw"] .leftPaw use,#puppy[data-touch="rightPaw"] .rightPaw use {display:block}
+#puppy[data-touch="leftPaw"] .leftPaw .toes,#puppy[data-touch="rightPaw"] .rightPaw .toes {display:none}
+@keyframes wavePaw {
+  0%,100% {transform:none}
+  28%,70% {transform:translate(var(--lift),-21px) rotate(var(--turn))}
+  49% {transform:translate(var(--lift),-18px) rotate(calc(var(--turn) * -.85))}
+}
+
+/* A new token wakes the light twice. The resting tint stays on the card. */
+#light {
+  position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:.12;
+  box-shadow:inset 0 0 0 1.5px currentColor;
+  background:radial-gradient(ellipse 75% 115% at 8% 55%,currentColor,transparent)
+}
+#counts,#alert {position:relative}
+#light.entering {animation:breathe 1.52s ease-in-out 2}
+#alert.entering {animation:arrive .25s .06s backwards}
+#counts .entering {animation:arrive .22s}
+#counts .busy svg {animation:meter 1.1s ease-in-out infinite}
+@keyframes breathe {50% {opacity:.34}}
+@keyframes meter {50% {transform:scaleY(.55)}}
+#panel.entering {animation:expand .3s ease-out}
+#shell.entering {animation:settle .32s ease-out}
+@keyframes expand {from {opacity:.4; transform:translateY(-5px)}}
+@keyframes settle {from {opacity:.55} 72% {transform:scale(.98)}}
+
+.empty .art {width:88px; height:88px}
+.entering[data-pose="friends"] .gold {animation:arrive .3s backwards}
+.entering[data-pose="friends"] .friend {animation:arrive .4s .28s backwards}
+.entering[data-pose="friends"] .heart {animation:arrive .23s .72s backwards}
+.art[data-pose="search"] .rightPaw,.art[data-pose="search"] .tongue {display:none}
+.art[data-pose="search"] .head {transform:rotate(-7deg)}
+.art[data-pose="search"] .lens {display:block}
+.entering[data-pose="search"] .head {animation:look .72s}
+.entering[data-pose="search"] .lens {animation:inspect .55s .24s backwards}
+@keyframes look {0% {transform:none} 40% {transform:rotate(7deg)}}
+@keyframes inspect {from {transform:translate(16px,34px); opacity:0} 55% {transform:translateX(-9px)}}
+.quiet .empty .art * {animation:none}

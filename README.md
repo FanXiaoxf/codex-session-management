@@ -26,6 +26,8 @@ Windows 和 Mac 便携版支持在列表中搜索来源名称。Tk 兼容窗口�
 
 **macOS 通用预览版**适用于 macOS 13 及以上的 Apple 芯片和 Intel 机型，已内置 Python。在访达中双击 `dist/Puppy.app` 即可启动浮窗，菜单栏会出现小狗图标。
 
+将鼠标移到浮窗左上角的信封上，爱心便笺会弹出。按 Esc 收起面板，悬停在没有提醒的胶囊上，小白就会探头。可以左右摸摸头，或点耳朵、鼻子和爪子。有提醒时，点蓝信封上的爱心会飘出两颗心。开启系统或应用的「减少动态效果」后，互动会改用短暂的静态表情。
+
 使用 DMG 时，双击打开 `Puppy-0.7.0-macOS-Universal.dmg`，将 `Puppy.app` 拖到「应用程序」，复制完成后推出镜像，从「应用程序」打开 Puppy。使用 ZIP 时先解压。应用使用临时签名，未经 Apple 公证。详见[使用说明](macos/portable/使用说明.txt)。
 
 在 Mac 上按[打包说明](macos/portable/README.md)准备依赖后，运行 `python3.12 -B macos/portable/package.py --dmg`，即可在项目根目录的 `dist/` 中同时生成应用和安装镜像。

@@ -9,7 +9,8 @@ enum { NSWindowStyleMaskNonactivatingPanel=128, NSBackingStoreBuffered=2,
        NSFloatingWindowLevel=3, NSWindowCollectionBehaviorCanJoinAllSpaces=1,
        NSWindowCollectionBehaviorFullScreenAuxiliary=256, NSApplicationActivationPolicyAccessory=1,
        NSViewWidthSizable=2, NSViewHeightSizable=16, NSEventTypeLeftMouseDown=1,
-       NSUTF8StringEncoding=4 };
+       NSEventTypeMouseMoved=5, NSUTF8StringEncoding=4, NSTrackingMouseEnteredAndExited=1, NSTrackingMouseMoved=2,
+       NSTrackingActiveAlways=128, NSTrackingInVisibleRect=512 };
 @class NSError, NSNotification, NSData, NSArray, NSMenu, NSMenuItem, NSURL, NSColor, NSImage;
 @protocol NSApplicationDelegate @end
 @protocol WKScriptMessageHandler @end
@@ -25,6 +26,11 @@ enum { NSWindowStyleMaskNonactivatingPanel=128, NSBackingStoreBuffered=2,
 @end
 @interface NSData : NSObject
 - (NSString *)base64EncodedStringWithOptions:(NSUInteger)options;
+@end
+extern SEL NSSelectorFromString(NSString *name);
+@interface NSNumber : NSObject
++ (NSNumber *)numberWithBool:(BOOL)value;
+@property (readonly) BOOL boolValue;
 @end
 @interface NSArray : NSObject
 + (instancetype)arrayWithObjects:(const id [])objects count:(NSUInteger)count;
@@ -111,25 +117,52 @@ enum { NSWindowStyleMaskNonactivatingPanel=128, NSBackingStoreBuffered=2,
 @property (readonly) NSRect visibleFrame;
 @end
 @interface NSColor : NSObject
-@property (class, readonly) NSColor *clearColor;
+@property (class, readonly) NSColor *clearColor, *blackColor;
+@property (readonly) struct CGColor *CGColor;
 @end
 @interface NSEvent : NSObject
 @property (readonly) NSUInteger type;
+@property (readonly) double timestamp;
 @property (readonly) NSPoint locationInWindow;
 @end
 @interface CALayer : NSObject
++ (instancetype)layer;
+- (void)addSublayer:(CALayer *)layer;
+@property (strong) CALayer *mask;
+@property struct CGColor *backgroundColor;
+@property NSRect frame;
 @property double cornerRadius;
-@property BOOL masksToBounds;
+@property BOOL hidden;
+@end
+@interface CATransaction : NSObject
++ (void)begin;
++ (void)setDisableActions:(BOOL)disable;
++ (void)commit;
+@end
+@interface CAMediaTimingFunction : NSObject
++ (instancetype)functionWithControlPoints:(float)x1 :(float)y1 :(float)x2 :(float)y2;
+@end
+@interface NSAnimationContext : NSObject
++ (void)runAnimationGroup:(void (^)(NSAnimationContext *))changes completionHandler:(void (^)(void))completion;
+@property double duration;
+@property (strong) CAMediaTimingFunction *timingFunction;
+@end
+@interface NSTrackingArea : NSObject
+- (instancetype)initWithRect:(NSRect)rect options:(NSUInteger)options owner:(id)owner userInfo:(NSDictionary *)info;
 @end
 @interface NSView : NSObject
 @property NSUInteger autoresizingMask;
-@property BOOL wantsLayer;
+@property BOOL wantsLayer, needsLayout;
+@property (readonly) NSRect bounds;
 @property (strong) CALayer *layer;
+- (void)layout;
+- (void)addTrackingArea:(NSTrackingArea *)area;
+- (void)setValue:(id)value forKey:(NSString *)key;
 @end
 @interface NSPanel : NSObject
 - (instancetype)initWithContentRect:(NSRect)r styleMask:(NSWindowStyleMask)style
                            backing:(NSUInteger)b defer:(BOOL)d;
-@property BOOL floatingPanel, hidesOnDeactivate, releasedWhenClosed, opaque, hasShadow;
+@property BOOL floatingPanel, acceptsMouseMovedEvents, hidesOnDeactivate, releasedWhenClosed, opaque, hasShadow;
 @property NSInteger level;
 @property NSUInteger collectionBehavior;
 @property (copy) NSString *title;
@@ -137,6 +170,8 @@ enum { NSWindowStyleMaskNonactivatingPanel=128, NSBackingStoreBuffered=2,
 @property (strong) NSView *contentView;
 @property (readonly) NSScreen *screen;
 @property (readonly) NSRect frame;
+@property (readonly) BOOL isVisible;
+- (instancetype)animator;
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
 - (void)orderFrontRegardless;
 - (void)makeKeyAndOrderFront:(id)sender;
@@ -144,6 +179,7 @@ enum { NSWindowStyleMaskNonactivatingPanel=128, NSBackingStoreBuffered=2,
 - (void)performWindowDragWithEvent:(NSEvent *)event;
 - (void)sendEvent:(NSEvent *)event;
 - (BOOL)setFrameAutosaveName:(NSString *)name;
+- (BOOL)setFrameUsingName:(NSString *)name force:(BOOL)force;
 @end
 @interface WKUserContentController : NSObject
 - (void)addScriptMessageHandler:(id)handler name:(NSString *)name;
@@ -160,6 +196,7 @@ enum { WKNavigationActionPolicyCancel=0, WKNavigationActionPolicyAllow=1 };
 @property (readonly) WKUserContentController *userContentController;
 @end
 @interface WKWebView : NSView
+@property (copy) NSColor *underPageBackgroundColor;
 @property (weak) id navigationDelegate;
 - (instancetype)initWithFrame:(NSRect)rect configuration:(WKWebViewConfiguration *)configuration;
 - (id)loadFileURL:(NSURL *)file allowingReadAccessToURL:(NSURL *)root;
