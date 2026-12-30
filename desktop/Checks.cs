@@ -86,6 +86,9 @@ partial class PuppyWindow {
         knownAlerts.Clear();
         notices=NoticeMode.Standard;
         sample.alerts=sample.rows.Skip(4).Select(r=>new Alert{id=r.id,token=r.token}).ToArray();
+        Expect(NewNotification(sample,false)=="1 条本轮结束 · 1 条已中断","Antigravity outcome unknown");
+        knownAlerts.Clear();
+        sample.rows[4].provider="DSH";
         Expect(NewNotification(sample,false)=="1 条本轮结束 · 1 条已中断","DSH outcome unknown");
         knownAlerts.Clear();
         sample.rows[4].provider="Codex";
